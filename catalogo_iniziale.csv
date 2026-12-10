@@ -1,0 +1,342 @@
+sezione;categoria;famiglia;modello;codice
+Hardware;Siemens Hmi;Siemens Hmi basic panel;Hmi basic KTP400 480 x 272 pixel;6AV6 647-0AK11-3AX0
+Hardware;Siemens Hmi;Siemens Hmi basic panel;Hmi basic KTP600 320 x 240 pixel;6AV6 647-0AD11-3AX0
+Hardware;Siemens Hmi;Siemens Hmi basic panel;Hmi basic KTP700 800 x 480 pixel;6AV2 123-2GB03-0AX0
+Hardware;Siemens Hmi;Siemens Hmi basic panel;Hmi basic KTP900 800 x 480 pixel;6AV2 123-2JB03-0AX0
+Hardware;Siemens Hmi;Siemens Hmi basic panel;Hmi basic KTP1000 640 x 480 pixel;6AV6 647-0AF11-3AX0
+Hardware;Siemens Hmi;Siemens Hmi basic panel;Hmi basic KTP1200 1280 x 800 pixel;6AV2 123-2MB03-0AX0
+Hardware;Siemens Hmi;Siemens Hmi basic panel;Hmi basic KTP1500 1024 x 768 pixel;6AV6 647-0AG11-3AX0
+Hardware;Siemens Hmi;Siemens Hmi comfort panel;Hmi comfort TP700 800 x 480 pixels;6AV2 124-0GC01-0AX0
+Hardware;Siemens Hmi;Siemens Hmi comfort panel;Hmi comfort TP900 800 x 480 pixels;6AV2 124-0JC01-0AX0
+Hardware;Siemens Hmi;Siemens Hmi comfort panel;Hmi comfort TP1200 1280 x 800 pixels;6AV2 124-0MC01-0AX0
+Hardware;Siemens Hmi;Siemens Hmi comfort panel;Hmi comfort TP1500 1280 x 800 pixels;6AV2 124-0QC02-0AX0
+Hardware;Siemens Hmi;Siemens Hmi comfort panel;Hmi comfort TP1900 1366 x 768 pixels;6AV2 124-0UC02-0AX0
+Hardware;Siemens Hmi;Siemens Hmi comfort panel;Hmi comfort TP2200 1920 x 1080 pixels;6AV2 124-0XC02-0AX0
+Hardware;Siemens Hmi;Siemens Hmi unified comfort panel;Hmi unified comfort panel MTP700 800 x 480 pixel;6AV2 128-3GB06-0AX1
+Hardware;Siemens Hmi;Siemens Hmi unified comfort panel;Hmi unified comfort panel MTP1000 1280 x 800 pixel;6AV2 128-3KB06-0AX1
+Hardware;Siemens Hmi;Siemens Hmi unified comfort panel;Hmi unified comfort panel MTP1200 1280 x 800 pixel;6AV2 128-3MB06-0AX1
+Hardware;Siemens Hmi;Siemens Hmi unified comfort panel;Hmi unified comfort panel MTP1500 1366 x 768 pixel;6AV2 128-3QB06-0AX1
+Hardware;Siemens Hmi;Siemens Hmi unified comfort panel;Hmi unified comfort panel MTP1900 1920 x 1080 pixel;6AV2 128-3UB06-0AX1
+Hardware;Siemens Hmi;Siemens Hmi unified comfort panel;Hmi unified comfort panel MTP2200 1920 x 1080 pixel;6AV2 128-3XB06-0AX1
+Hardware;Siemens Hmi;Siemens Hmi scheda SD;Siemens Hmi scheda SD 32 Gb;6AV6881-0AP40-0AA0
+Hardware;Plc accessori;Siemens Plc accessori SD Card;Siemens SD Card 4 Mbyte;6ES7954-8LC03-0AA0
+Hardware;Plc accessori;Siemens Plc accessori SD Card;Siemens SD Card 12 Mbyte;6ES7954-8LE03-0AA0
+Hardware;Plc accessori;Siemens Plc accessori SD Card;Siemens SD Card 24 Mbyte;6ES7954-8LF03-0AA0
+Hardware;Plc accessori;Siemens Plc accessori SD Card;Siemens SD Card 32 Mbyte;6ES7954-8LT03-0AA0
+Hardware;Plc accessori;Siemens Plc accessori SD Card;Siemens SD Card 256 Mbyte;6ES7954-8LL03-0AA0
+Hardware;Plc accessori;Siemens Plc accessori connettore RJ45;Siemens connettore RJ45 dritto;6GK1901-1BB10-2AA0
+Hardware;Plc accessori;Siemens Plc accessori connettore RJ45;Siemens connettore RJ45 rinvio 90;6GK1901-1BB20-2AA0
+Hardware;Plc accessori;Phoenix contact patch Profinet;Phoenix contact patch Profinet 0.3 metri;PHC1418413
+Hardware;Plc accessori;Phoenix contact patch Profinet;Phoenix contact patch Profinet 3 metri;PHC1406401
+Hardware;Plc accessori;Phoenix contact patch Profinet;Phoenix contact patch Profinet 5 metri;1112856
+Hardware;Plc accessori;Siemens plc guida profilata;Siemens plc guida profilata st1500 160mm;6ES7590-1AB60-0AA0
+Hardware;Siemens CPU;Siemens CPU 1500 No Safety;Siemens CPU 1511-1 PN;6ES7 511-1AL03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 No Safety;Siemens CPU 1512C-1 PN;6ES7 512-1CM03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 No Safety;Siemens CPU 1513-1 PN;6ES7 513-1AM03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 No Safety;Siemens CPU 1515-2 PN;6ES7 515-2AN03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 No Safety;Siemens CPU 1516-3 PN/DP;6ES7 516-3AP03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 No Safety;Siemens CPU 1517-3 PN/DP;6ES7 517-3AP00-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 No Safety;Siemens CPU 1518-4 PN/DP;6ES7 518-4AP00-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 Safety;Siemens CPU 1511F-1 PN;6ES7 511-1FL03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 Safety;Siemens CPU 1513 F-1 PN;6ES7 513-1FM03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 Safety;Siemens CPU 1515F-2 PN;6ES7 515-2FN03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 Safety;Siemens CPU 1516F-3 PN/DP;6ES7 516-3FP03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 Safety;Siemens CPU 1517F-3 PN/DP;6ES7 517-3FP01-0AB0
+Hardware;Siemens CPU;Siemens CPU 1500 Safety;Siemens CPU 1518F-4 PN/DP;6ES7 518-4FP00-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP Accessori;Siemens decentrata IM 155-6 PN-ST;6ES7 155-6AU02-0BN0
+Hardware;Siemens CPU;Siemens CPU ET200SP Accessori;Siemens Modulo di chiusura ET200SP;6ES7 193-6PA00-0AA0
+Hardware;Siemens CPU;Siemens CPU ET200SP Accessori;ET200SP Bus adapter BA 2xRJ45;6ES7 193-6AR00-0AA0
+Hardware;Siemens CPU;Siemens CPU ET200SP No Safety;Siemens CPU 1510 SP-1 PN;6ES7 510-1DK03-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP No Safety;Siemens CPU 1512 SP-1 PN;6ES7 512-1DM03-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP No Safety;Siemens CPU 1514 SP-2 PN;6ES7 514-2DN03-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP No Safety;Siemens CPU 1514 SP T-2 PN;6ES7 514-2VN03-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP Safety;Siemens CPU 1510 SP F-1 PN;6ES7 510-1SK03-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP Safety;Siemens CPU 1512 SP F-1 PN;6ES7 512-1SM03-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP Safety;Siemens CPU 1514 SP F-2 PN;6ES7 514-2SN03-0AB0
+Hardware;Siemens CPU;Siemens CPU ET200SP Safety;Siemens CPU 1514 SP TF-2 PN;6ES7 514-2WN03-0AB0
+Hardware;Siemens CPU;Siemens CPU 1200 No Safety;Siemens CPU 1212C DC/DC/DC;6ES7 212-1AE40-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 No Safety;Siemens CPU 1214C DC/DC/DC;6ES7 214-1AG40-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 No Safety;Siemens CPU 1215C DC/DC/DC;6ES7 215-1AG40-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 No Safety;Siemens CPU 1217C DC/DC/DC;6ES7 217-1AG40-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 Safety;Siemens CPU 1212FC DC/DC/DC;6ES7 212-1AF40-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 Safety;Siemens CPU 1214FC DC/DC/DC;6ES7 214-1AF40-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 Safety;Siemens CPU 1215FC DC/DC/DC;6ES7 215-1AF40-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 G2 No Safety;Siemens CPU G2 1212C DC/DC/DC;6ES7 212-1AG50-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 G2 No Safety;Siemens CPU G2 1214C DC/DC/DC;6ES7 214-1AH50-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 G2 No Safety;Siemens CPU G2 1216 DC/DC/DC;6ES7 216-1ML50-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 G2 No Safety;Siemens CPU G2 1217 DC/DC/DC;6ES7 217-1MM50-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 G2 Safety;Siemens CPU G2 1212FC DC/DC/DC;6ES7 212-1AF50-0XB0
+Hardware;Siemens CPU;Siemens CPU 1200 G2 Safety;Siemens CPU G2 1214FC DC/DC/DC;6ES7 214-1AF50-0XB0
+Hardware;Switch profinet;Siemens Scalance base Unmanaged XB;Scalance Unmanaged 5 porte XB005;6GK5005-0BA00-1AB2
+Hardware;Switch profinet;Siemens Scalance base Unmanaged XB;Scalance Unmanaged 8 porte XB008;6GK5008-0BA10-1AB2
+Hardware;Switch profinet;Siemens Scalance base Unmanaged XB;Scalance Unmanaged 16 porte XB116;6GK5116-0BA00-2AB2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 8 porte;Scalance Unmanaged base 8 porte XC108;6GK5 108-0BA00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 8 porte;Scalance Unmanaged industria generale 8 porte XC208;6GK5 208-0BA00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 8 porte;Scalance Unmanaged quadri caldi/freddi 8 porte XC208;6GK5 208-0BA00-2FC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 8 porte;Scalance Unmanaged tra quadri 8 porte XC208;6GK5 208-0GA00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 8 porte;Scalance Unmanaged ambienti gravosi 8 porte XC208;6GK5 208-0GA00-2FC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 8 porte;Scalance Unmanaged umidità / bakery 8 porte XC208;6GK5 208-0GA00-2TC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged base 16 porte XC116;6GK5 116-0BA00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged quadro macchina 16 porte XC216;6GK5 216-0BA00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged quadri caldi/freddi 16 porte XC216;6GK5 216-0BA00-2FC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged tra quadri 16 porte XC216;6GK5 216-3RS00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged ambienti severi 16 porte XC216;6GK5 216-3RS00-5AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged linea lunga in stabilimento 16 porte XC216;6GK5 216-4BS00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged centinaia di metri 16 porte XC216;6GK5 216-4GS00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged esterno 16 porte XC216;6GK5 216-4GS00-2FC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 16 porte;Scalance Unmanaged umidità/bakery 16 porte XC216;6GK5 216-4GS00-2TC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 24 porte;Siemens Scalance Unmanaged rame standard 24 porte XC224;6GK5 224-0BA00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 24 porte;Siemens Scalance Unmanaged fibra standard 24 porte XC224;6GK5 224-4GS00-2AC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 24 porte;Siemens Scalance Unmanaged fibra temp estesa 24 porte XC224;6GK5 224-4GS00-2FC2
+Hardware;Switch profinet;Siemens Scalance Unmanaged XC 24 porte;Siemens Scalance Unmanaged fibra ambienti gravosi 24 porte XC224;6GK5 224-4GS00-2TC2
+Hardware;Switch profinet;Siemens Scalance Managed X;Siemens Scalance Managed X208;6GK5 208-0BA10-2AA3
+Hardware;Switch profinet;Siemens Scalance Managed X;Siemens Scalance Managed X216;6GK5 216-0BA00-2AA3
+Hardware;Switch profinet;Siemens Scalance Managed X;Siemens Scalance Managed X224;6GK5 224-0BA00-2AA3
+Hardware;Switch profinet;Advantech Unmanaged;Advantech Unmanaged 5 porte;EKI-2525-BE
+Hardware;Switch profinet;Advantech Unmanaged;Advantech Unmanaged 8 porte;EKI-2528-BE
+Hardware;Crevis moduli;Crevis moduli decentrata;Crevis moduli decentrata PROFINET NETWORK ADAPTER;GN-9287
+Hardware;Crevis moduli;Crevis moduli decentrata;Crevis moduli decentrata MODBUS TCP/UDP & EthernetIP;GN-9289
+Driver;Siemens G120 accessori;G120 BOP display frontale;display frontale BOP2 semplice;6SL3255-0AA00-4CA1
+Driver;Siemens G120 accessori;G120 BOP display frontale;cavo IOP_2;3RK1922-2BP00
+Driver;Siemens G120 accessori;G120 BOP display frontale;kit montaggio su porta IOP_2;6SL3256-0AP00-0JA0
+Driver;Siemens G120 accessori;G120 BOP display frontale;display frontale IOP_2;6SL3255-0AA00-4JA2
+Driver;Siemens G120 accessori;G120 Sceda di memoria;G120 Sceda di memoria SD Card 512Mbyte;6SL3054-4AG00-2AA0
+Driver;Siemens G120 accessori;G120 filtro di rete a monte;G120 filtro di rete a monte 0.55--4Kw;6SL3203-0BE17-7BA0
+Driver;Siemens G120 accessori;G120 filtro di rete a monte;G120 filtro di rete a monte 5.5--11Kw;6SL3203-0BE21-8BA0
+Driver;Siemens G120 accessori;G120 filtro di rete a monte;G120 filtro di rete a monte 11--18Kw;6SL3203-0BE23-8BA0
+Driver;Siemens G120 accessori;G120 reattanza di rete a monte;G120 reattanza di rete a monte 0.55--1.1Kw;6SL3203-0CE13-2AA0
+Driver;Siemens G120 accessori;G120 reattanza di rete a monte;G120 reattanza di rete a monte 1.5--4Kw;6SL3203-0CE21-0AA0
+Driver;Siemens G120 accessori;G120 reattanza di rete a monte;G120 reattanza di rete a monte 5.5--7.5Kw;6SL3203-0CE21-8AA0
+Driver;Siemens G120 accessori;G120 reattanza di rete a monte;G120 reattanza di rete a monte 11--18.5Kw;6SL3203-0CE23-8AA0
+Driver;Siemens G120 accessori;G120 reattanza a valle;G120 reattanza a valle 0.55--2Kw;6SL3202-0AE16-1CA0
+Driver;Siemens G120 accessori;G120 reattanza a valle;G120 reattanza a valle 3--4Kw;6SL3202-0AE18-8CA0
+Driver;Siemens G120 accessori;G120 reattanza a valle;G120 reattanza a valle 5.5--7.5Kw;6SL3202-0AE21-8CA0
+Driver;Siemens G120 accessori;G120 reattanza a valle;G120 reattanza a valle 11--18.5Kw;6SL3202-0AE23-8CA0
+Driver;Siemens G120 accessori;G120 reattanza a valle;G120 reattanza a valle 22--37Kw;6SE6400-3TC07-5ED0
+Driver;Siemens G120 accessori;G120 resistenza frenatura a valle;G120 resistenza frenatura a valle 0.55--1.5Kw;6SL3201-0BE14-3AA0
+Driver;Siemens G120 accessori;G120 resistenza frenatura a valle;G120 resistenza frenatura a valle 2.2--4Kw;6SL3201-0BE21-0AA0
+Driver;Siemens G120 accessori;G120 resistenza frenatura a valle;G120 resistenza frenatura a valle 5.5--7.5Kw;6SL3201-0BE21-8AA0
+Driver;Siemens G120 accessori;G120 resistenza frenatura a valle;G120 resistenza frenatura a valle 11--18.5Kw;6SL3201-0BE23-8AA0
+Driver;Siemens G120 accessori;G120 resistenza frenatura a valle;G120 resistenza frenatura a valle 22Kw;JJY:023422620001
+Driver;Siemens G120 accessori;G120 resistenza frenatura a valle;G120 resistenza frenatura a valle 30Kw;JJY:023424020001
+Driver;Siemens G120 accessori;G120 resistenza frenatura a valle;G120 resistenza frenatura a valle 45Kw;JJY:023434020001
+Driver;Siemens G120 accessori;G120 filtro sinusoidale a valle;G120 filtro sinusoidale a valle 0.55--1.5Kw;6SE6400-3TD00-4AD0
+Driver;Siemens G120 accessori;G120 reattanza a monte sottoposto;G120 reattanza a monte sottoposto 0.55Kw;6SE6400-3CC00-2AD3
+Driver;Siemens G120 accessori;G120 reattanza a monte sottoposto;G120 reattanza a monte sottoposto 0.75Kw;6SE6400-3CC00-4AD3
+Driver;Siemens G120 accessori;G120 reattanza a monte sottoposto;G120 reattanza a monte sottoposto 1.1Kw;6SE6400-3CC00-4AD3
+Driver;Siemens G120 accessori;G120 reattanza a monte sottoposto;G120 reattanza a monte sottoposto 1.5Kw;6SE6400-3CC00-4AD3
+Driver;Siemens G120 accessori;G120 reattanza a valle sottoposto;G120 reattanza a valle sottoposto 0.55Kw;6SE6400-3TC00-4AD2
+Driver;Siemens G120 accessori;G120 reattanza a valle sottoposto;G120 reattanza a valle sottoposto 0.75Kw;6SE6400-3TC00-4AD2
+Driver;Siemens G120 accessori;G120 reattanza a valle sottoposto;G120 reattanza a valle sottoposto 1.1Kw;6SE6400-3TC00-4AD2
+Driver;Siemens G120 accessori;G120 reattanza a valle sottoposto;G120 reattanza a valle sottoposto 1.5Kw;6SE6400-3TC00-4AD2
+Driver;Siemens G120 accessori;G120 resistenza frenatura sottoposto;G120 resistenza frenatura sottoposto 0.55Kw;6SE6400-4BD11-0AA0
+Driver;Siemens G120 accessori;G120 resistenza frenatura sottoposto;G120 resistenza frenatura sottoposto 0.75Kw;6SE6400-4BD11-0AA0
+Driver;Siemens G120 accessori;G120 resistenza frenatura sottoposto;G120 resistenza frenatura sottoposto 1.1Kw;6SE6400-4BD11-0AA0
+Driver;Siemens G120 accessori;G120 resistenza frenatura sottoposto;G120 resistenza frenatura sottoposto 1.5Kw;6SE6400-4BD11-0AA0
+Driver;Siemens G120 accessori;G120 control unit;G120 Control Unit: CU240E_2PN Safety STO;6SL3244-0BB12-1FA0
+Driver;Siemens G120 accessori;G120 control unit;G120 Control Unit:CU240E-2 PN-F Safety:STO. SS1. SLS. SDI. SSM;6SL3244-0BB13-1FA0
+Driver;Siemens G120 accessori;G120 control unit;Control Unit:CU250S-2 PN Vector Safety:STO. SBC. SS1. SLS. SDI. SSM;6SL3246-0BA22-1FA0
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 0.37--0.55 kW;6SL3210-1KE11-8AF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 0.55--0.75 kW;6SL3210-1KE12-3AF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 0.75--1.1 kW;6SL3210-1KE13-2AF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 1.1--1.5 kW;6SL3210-1KE14-3AF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 1.5--2.2 kW;6SL3210-1KE15-8AF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 2.2--3 kW;6SL3210-1KE17-5AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 3--4 kW;6SL3210-1KE18-8AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 4--5.5 kW;6SL3210-1KE21-3AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 5.5--7.5 kW;6SL3210-1KE21-7AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 7.5--11 kW;6SL3210-1KE22-6AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 15--18.5 kW;6SL3210-1KE23-8AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 18.5--22 kW;6SL3210-1KE24-4AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 22--30 kW;6SL3210-1KE26-0AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 30--37 kW;6SL3210-1KE27-0AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 37--45 kW;6SL3210-1KE28-4AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 45--55 kW;6SL3210-1KE31-1AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 FA (con filtro rete) Voltage range: 380-480 V;G120CPN FA IP20 400V 55--75 kW;6SL3210-1KE31-4AF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 0.37--0.55 kW;6SL3210-1KE11-8UF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 0.55--0.75 kW;6SL3210-1KE12-3UF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 0.75--1.1 kW;6SL3210-1KE13-2UF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 1.1--1.5 kW;6SL3210-1KE14-3UF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 1.5--2.2 kW;6SL3210-1KE15-8UF2
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 2.2--3 kW;6SL3210-1KE17-5UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 3--4 kW;6SL3210-1KE18-8UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 4--5.5 kW;6SL3210-1KE21-3UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 5.5--7.5 kW;6SL3210-1KE21-7UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 7.5--11 kW;6SL3210-1KE22-6UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 11--15 kW;6SL3210-1KE23-2UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 15--18.5 kW;6SL3210-1KE23-8UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 18.5 kW -- 22 kW;6SL3210-1KE24-4UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 22--30 kW;6SL3210-1KE26-0UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 30--37 kW;6SL3210-1KE27-0UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 37--45 kW;6SL3210-1KE28-4UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 45 kW -- 55 kW;6SL3210-1KE31-1UF1
+Driver;Siemens G120C PN (Profinet);G120C PN IP20 UF (senza filtro rete) Voltage range: 380-480 V;G120CPN UF IP20 400V 55--75 kW;6SL3210-1KE31-4UF1
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 0.37 kW -- 0.55 kW;6SL3210-1PE11-8ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 0.55kW -- 0.75kW;6SL3210-1PE12-3ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 0.75kW -- 1.1kW;6SL3210-1PE13-2ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 1.1kW -- 1.5kW;6SL3210-1PE14-3ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 1.5kW -- 2.2kW;6SL3210-1PE16-1ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 2.2kW -- 3kW;6SL3210-1PE18-0ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 3kW -- 4kW;6SL3210-1PE21-1ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 4kW -- 5.5kW;6SL3210-1PE21-4ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 5.5kW -- 7.5kW;6SL3210-1PE21-8ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 7.5kW -- 11kW;6SL3210-1PE22-7ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 11kW -- 15kW;6SL3210-1PE23-3ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 15kW -- 18.5kW;6SL3210-1PE23-8ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 18.5kW -- 22kW;6SL3210-1PE24-5ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 22kW -- 30kW;6SL3210-1PE26-0ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 30kW -- 37kW;6SL3210-1PE27-5ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 37kW -- 45kW;6SL3210-1PE28-8ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 45kW -- 55kW;6SL3210-1PE31-1ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 380-480 V;PM240-2 A IP20 400V 55kW -- 75kW;6SL3210-1PE31-5ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 0.37kW -- 0.55kW;6SL3210-1PE11-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 0.55kW -- 0.75kW;6SL3210-1PE12-3ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 0.75kW -- 1.1kW;6SL3210-1PE13-2ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 1.1kW -- 1.5kW;6SL3210-1PE14-3ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 1.5kW -- 2.2kW;6SL3210-1PE16-1ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 2.2kW -- 3kW;6SL3210-1PE18-0ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 3kW -- 4kW;6SL3210-1PE21-1ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 4kW -- 5.5kW;6SL3210-1PE21-4ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 5.5kW -- 7.5kW;6SL3210-1PE21-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 7.5kW -- 11kW;6SL3210-1PE22-7ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 11kW -- 15kW;6SL3210-1PE23-3ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 15kW -- 18.5kW;6SL3210-1PE23-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 18.5kW -- 22kW;6SL3210-1PE24-5ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 22kW -- 30kW;6SL3210-1PE26-0ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 30kW -- 37kW;6SL3210-1PE27-5ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 37kW -- 45kW;6SL3210-1PE28-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 45kW -- 55kW;6SL3210-1PE31-1ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 380-480 V;PM240-2 U IP20 400V 55kW -- 75kW;6SL3210-1PE31-5ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC200V IP20 0.37kW -- 0.55kW;6SL3210-1PB13-0ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 0.55kW-- 0.75kW;6SL3210-1PB13-8ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 0.75kW-- 1.1kW;6SL3210-1PB15-5ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 1.1kW-- 1.5kW;6SL3210-1PB17-4ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 1.5kW-- 2.2kW;6SL3210-1PB21-0ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 2.2kW-- 3kW;6SL3210-1PB21-4ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 3kW-- 4kW;6SL3210-1PB21-8ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 4kW-- 5.5kW;6SL3210-1PC22-2ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 A IP20 (con filtro rete) Voltage range: 200 – 240V;PM240-2 A 1AC/3AC 200V IP20 5.5kW-- 7.5kW;6SL3210-1PC22-8ALx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 0.37kW-- 0.55kW;6SL3210-1PB13-0ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 0.55kW-- 0.75kW;6SL3210-1PB13-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 0.75kW-- 1.1kW;6SL3210-1PB15-5ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 1.1kW-- 1.5kW;6SL3210-1PB17-4ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 1.5kW-- 2.2kW;6SL3210-1PB21-0ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 2.2kW-- 3kW;6SL3210-1PB21-4ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 3kW-- 4kW;6SL3210-1PB21-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 4kW-- 5.5kW;6SL3210-1PC22-2ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 5.5kW-- 7.5kW;6SL3210-1PC22-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 7.5kW-- 11kW;6SL3210-1PC24-2ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 11kW-- 15kW;6SL3210-1PC25-4ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 15kW-- 18.5kW;6SL3210-1PC26-8ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 18.5kW-- 22kW;6SL3210-1PC28-0ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 22kW-- 30kW;6SL3210-1PC31-1ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 30kW-- 37kW;6SL3210-1PC31-3ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 37kW-- 45kW;6SL3210-1PC31-6ULx
+Driver;Siemens G120 PM (power module)PM240-2;PM240-2 U IP20 (senza filtro rete) Voltage range: 200 – 240V;PM240-2 U 1AC/3AC 200V IP20 45kW-- 55kW;6SL3210-1PC31-8ULx
+Driver;Siemens S200 driver;S200 1AC 200--240V;S200 1AC 200--240V Power 0.1Kw;6SL5510-1BB10-1AF0
+Driver;Siemens S200 driver;S200 1AC 200--240V;S200 1AC 200--240V Power 0.2Kw;6SL5510-1BB10-2AF0
+Driver;Siemens S200 driver;S200 1AC 200--240V;S200 1AC 200--240V Power 0.4Kw;6SL5510-1BB10-4AF0
+Driver;Siemens S200 driver;S200 1AC 200--240V;S200 1AC 200--240V Power 0.75Kw;6SL5510-1BB10-8AF0
+Driver;Siemens S200 driver;S200 1AC 200--240V;S200 1AC 200--240V Power 1Kw;6SL5510-1BB11-0AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 0.2Kw;6SL5510-1BE10-2AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 0.4Kw;6SL5510-1BE10-4AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 0.75Kw;6SL5510-1BE10-8AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 1Kw;6SL5510-1BE11-0AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 1.75Kw;6SL5510-1BE11-5AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 2.5Kw;6SL5510-1BE12-5AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 3.5Kw;6SL5510-1BE13-5AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 5Kw;6SL5510-1BE15-0AF0
+Driver;Siemens S200 driver;S200 3AC 380--480V;S200 3AC 380--480V Power 7Kw;6SL5510-1BE17-0AF0
+Driver;Siemens S200 accessori;S200 filtro di rete 380--480V;S200 filtro di rete 380--480V Power 0.2--1Kw;6SL5550-0XE20-5CA0
+Driver;Siemens S200 accessori;S200 filtro di rete 380--480V;S200 filtro di rete 380--480V Power 1.75--2.5Kw;6SL5550-0XE21-2CA0
+Driver;Siemens S200 accessori;S200 filtro di rete 380--480V;S200 filtro di rete 380--480V Power 3.5--7Kw;6SL5550-0XE22-0CA0
+Driver;Siemens S200 accessori;S200 resistenza di frenatura 380--480V;S200 resistenza di frenatura 380--480V FSA (0.2 kW. 0.4 kW);Koch number: BWD250620
+Driver;Siemens S200 accessori;S200 resistenza di frenatura 380--480V;S200 resistenza di frenatura 380--480V FSB (0.75 kW … 1.0 kW);Koch number: BWD500160
+Driver;Siemens S200 accessori;S200 resistenza di frenatura 380--480V;S200 resistenza di frenatura 380--480V FSC (1.75 kW … 2.5 kW);Koch number: BWD600072
+Driver;Siemens S200 accessori;S200 resistenza di frenatura 380--480V;S200 resistenza di frenatura 380--480V FSD (3.5 kW … 7.0 kW);Koch number: BWD600100K03LV
+Driver;Siemens S120 accessori;S120 control unit;S120 control unit CU310-2 PN failsafe;6SL3040-1LA01-0Axx
+Driver;Siemens S120 accessori;S120 control unit;S120 control unit CU320-2 PN;6SL3040-1MA01-0Axx
+Driver;Siemens S120 accessori;S120 braking module;S120 braking module picco:100Kw rated 1.5Kw;6SL3100-1AE31-0AB1
+Driver;Siemens S120 driver;S120 single motor module 3AC 400V;S120 single motor module 3AC 400V 30A Power 16kw;6SL3120-1TE23-0AC0
+Driver;Siemens S120 driver;S120 smart line module Booksize;S120 smart line module Booksize 60A Power 36Kw;6SL3130-6TE23-6AA3
+Schede I/O;Siemens ET200SP accessori;Siemens CPU ET200SP Accessori;Siemens decentrata IM 155-6 PN-ST;6ES7 155-6AU02-0BN0
+Schede I/O;Siemens ET200SP accessori;Siemens CPU ET200SP Accessori;Siemens Modulo di chiusura ET200SP;6ES7 193-6PA00-0AA0
+Schede I/O;Siemens ET200SP accessori;Siemens CPU ET200SP Accessori;ET200SP Bus adapter BA 2xRJ45;6ES7 193-6AR00-0AA0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Input Cpu 1500;Cpu 1500 DI16 x DC24V BA;6ES7 521-1BH10-0AA0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Input Cpu 1500;Cpu 1500 DI16 x DC24V HF;6ES7 521-1BH00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Input Cpu 1500;Cpu 1500 DI16 x DC24V HS;6ES7 521-7BH00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Input Cpu 1500;Cpu 1500 Safe F DI16 x DC24V;6ES7 526-1BH00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Output Cpu 1500;Cpu 1500 DQ16 x DC24V ST;6ES7 522-1BH00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Output Cpu 1500;Cpu 1500 DQ16 x DC24V HF;6ES7 522-1BH01-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Output Cpu 1500;Cpu 1500 Safe F DQ 8x24VDC/2A PPM;6ES7 526-2BF00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche input Cpu 1500;Cpu 1500 AI4 x U/I/RTD/TC 16 bit;6ES7 531-7QD00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche input Cpu 1500;Cpu 1500 AI8 x U/I/R/RTD 16 bit;6ES7 531-7QF00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche input Cpu 1500;Cpu 1500 AI8 x U/I/RTD/TC 16 bit;6ES7 531-7KF00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche input Cpu 1500;Cpu 1500 AI8 x U/I HF 16 bit;6ES7 531-7NF00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche input Cpu 1500;Cpu 1500 AI8 x U/I 16 bit;6ES7 531-7NF10-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche Output Cpu 1500;Cpu 1500 AQ2 x U/I 16Bit ST;6ES7 532-5NB00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche Output Cpu 1500;Cpu 1500 AQ4 x U/I 16 bit ST;6ES7 532-5HD00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche Output Cpu 1500;Cpu 1500 AQ4 x U/I 16 bit HF;6ES7 532-5ND00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1500;Siemens moduli Analogiche Output Cpu 1500;Cpu 1500 AQ8 x U/I 16 bit HS;6ES7 532-5HF00-0AB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Input Cpu 1200;Cpu 1200 DI_16_SM_1221;6ES7221-1BH32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Input Cpu 1200;Cpu 1200 DI_8_SM_1221;6ES7221-1BF32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Input Cpu 1200;Cpu 1200 Safe F-DI 8/16x24VDC SM1226;6ES7 226-6BA32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli InputOutput cpu 1200;Cpu 1200 DI\DQ_16_SM_1223;6ES7223-1BL32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli InputOutput cpu 1200;Cpu 1200 DI\DQ 8_SM_1223;6ES7223-1BH32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Output Cpu 1200;Cpu 1200 DQ_16_SM_1222;6ES7222-1BH32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Output Cpu 1200;Cpu 1200 DQ_8_SM_1222;6ES7222-1BF32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Output Cpu 1200;Cpu 1200 Safe F-DQ4x24VDC SM1226;6ES7 226-6DA32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Input Cpu 1200;Cpu 1200 AI4 x 13bit 10V e 0/4..20mA SM1231;6ES7 231-4HD32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Input Cpu 1200;Cpu 1200 AI4 x 16bit 10V e 0/4..20mA SM1231;6ES7 231-5ND32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Input Cpu 1200;Cpu 1200 AI4 x RTD SM1231;6ES7 231-5PD32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Input Cpu 1200;Cpu 1200 AI8 x RTD SM1231;6ES7 231-5PF32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Input Cpu 1200;Cpu 1200 AI4 x TC SM1231;6ES7 231-5QD32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Input Cpu 1200;Cpu 1200 AI8 x TC SM1231;6ES7 231-5QF32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Output Cpu 1200;Cpu 1200 AQ2 x 14bit +/-10V e 0..20mA SM1232;6ES7 232-4HB32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens moduli Analogiche Output Cpu 1200;Cpu 1200 AQ4 x 14bit +/-10V e 0..20mA SM1232;6ES7 232-4HD32-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens Cpu 1200 signal board;Cpu 1200 DI4 x DC24V / 200kHz;6ES7 221-3BD30-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens Cpu 1200 signal board;Cpu 1200 DQ4 x DC24V / 200kHz;6ES7 222-1BD30-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens Cpu 1200 signal board;Cpu 1200 AI1 x 12 bit 10V e 0..20mA;6ES7 231-4HA30-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens Cpu 1200 signal board;Cpu 1200 AI1 x RTD;6ES7 231-5PA30-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens Cpu 1200 signal board;Cpu 1200 AI1 x TC;6ES7 231-5QA30-0XB0
+Schede I/O;Siemens moduli InOut Cpu 1200;Siemens Cpu 1200 signal board;Cpu 1200 CB 1241 (RS485);6ES7 241-1CH30-1XB0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli input ET200SP;ET200SP DI16 x DC24V ST;6ES7 131-6BH01-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli input ET200SP;ET200SP DI8 x DC24V ST;6ES7 131-6BF01-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli input ET200SP;ET200SP DI8 x DC24V HF;6ES7 131-6BF00-0CA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli input ET200SP;ET200SP DI8 x DC24V HS;6ES7 131-6BF00-0DA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli input ET200SP;ET200SP Safe F-DI 8x24VDC High Feature;6ES7 136-6BA01-0CA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Output ET200SP;ET200SP DQ16 x DC24V / 0.5A ST;6ES7 132-6BH01-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Output ET200SP;ET200SP DQ8 x DC24V / 0.5A HF;6ES7 132-6BF00-0CA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Output ET200SP;ET200SP DQ8 x DC24V / 0.5A ST;6ES7 132-6BF01-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Output ET200SP;ET200SP Safe F-DQ 8x24VDC/0.5A PP HF;6ES7 136-6DC00-0CA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Input ET200SP;ET200SP AI2 x U/I 2. 4 fili HF 16Bit;6ES7 134-6HB00-0CA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Input ET200SP;ET200SP AI2 x U/I 2. 4 fili HS Fast Oversampling N x 16Bit;6ES7 134-6HB00-0DA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Input ET200SP;ET200SP AI4 x U/I 2 fili ST 16Bit;6ES7 134-6HD01-0BA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Input ET200SP;ET200SP AI4 x TC HS 16 bit;6ES7 134-6JD00-0DA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Input ET200SP;ET200SP AI4 x RTD/TC 2. 3. 4 fili HF 16Bit;6ES7 134-6JD00-0CA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Output ET200SP;ET200SP AQ2 x U/I HF 16Bit;6ES7 135-6HB00-0CA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Output ET200SP;ET200SP AQ2 x U/I HS Oversampling N x 16Bit;6ES7 135-6HB00-0DA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli Analogiche Output ET200SP;ET200SP AQ4 x U/I ST 16Bit;6ES7 135-6HD00-0BA1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli comunicazione ET200SP;ET200SP CP 1542SP-1 IRC TCP/IP. ISO-on-TCP. UDP;6GK7 542-6VX00-0XE0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli comunicazione ET200SP;ET200SP CP 1542SP-1 TCP/IP. ISO-on-TCP. UDP;6GK7 542-6UX00-0XE0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli comunicazione ET200SP;ET200SP CP 1543SP-1 TCP/IP. ISO-on-TCP. UDP;6GK7 543-6WX00-0XE0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli comunicazione ET200SP;"ET200SP RS-232/422/485 bus USS); 250 kbit/s";6ES7 137-6AA01-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli comunicazione ET200SP;ET200SP CAN/CANopen verso reti CAN;6ES7 137-6EA00-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli comunicazione ET200SP;ET200SP 4 canali per il collegamento degli IO-Link device;6ES7 137-6BD00-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli conteggio ET200SP;ET200SP TM Count 1x24V conteggio fino a 200 kHz;6ES7 138-6AA01-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens moduli conteggio ET200SP;ET200SP generatore di impulsi. 2 canali. 24V/2A;6ES7 138-6DB00-0BB1
+Schede I/O;Siemens moduli InOut ET200SP;Siemens Base Unit ET200SP;ET200SP base unit bianca tipo BU A0;6ES7193-6BP00-0DA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens Base Unit ET200SP;ET200SP base unit bianca tipo BU A0 10AUX;6ES7193-6BP20-0DA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens Base Unit ET200SP;ET200SP base unit nera tipo BU A0;6ES7193-6BP00-0BA0
+Schede I/O;Siemens moduli InOut ET200SP;Siemens Base Unit ET200SP;ET200SP base unit nera tipo BU A0 10AUX;6ES7193-6BP20-0BA0
+Schede I/O;Crevis moduli;Crevis moduli accessori;Crevis moduli decentrata PROFINET NETWORK ADAPTER;GN-9287
+Schede I/O;Crevis moduli;Crevis moduli accessori;Crevis moduli decentrata MODBUS TCP/UDP & EthernetIP;GN-9289
+Schede I/O;Crevis moduli;Crevis moduli accessori;Crevis moduli 2CHs. 24Vdc. Encoder Input;GT-5112
+Schede I/O;Crevis moduli;Crevis moduli accessori;Expansion Power 24Vdc. Output 5Vdc. 1A;GT-7511
+Schede I/O;Crevis moduli;Crevis moduli Input;Crevis moduli Input DI 16 24Vdc. 18RTB;GT-12DF
+Schede I/O;Crevis moduli;Crevis moduli Output;Crevis moduli Output DO 16 24Vdc/2.0A;GT-228F
+Schede I/O;Crevis moduli;Crevis moduli Analogiche Input;Crevis moduli Analogiche Input AI 4 CHs RTD 10RTB;GT-3704
+Schede I/O;Crevis moduli;Crevis moduli Analogiche Input;Crevis moduli Analogiche Input AI 4 CHs. 0~20. 4~20mA. 12Bits;GT-3114
+Schede I/O;Crevis moduli;Crevis moduli Analogiche Input;Crevis moduli Analogiche Input AI 4 CHs. 0~10. 0~5. 1~5Vdc. 12Bits;GT-3424
+Schede I/O;Crevis moduli;Crevis moduli Analogiche Output;Crevis moduli Analogiche Output AO 4 CHs. 0~20mA. 12Bits;GT-4114
+Schede I/O;Crevis moduli;Crevis moduli Analogiche Output;Crevis moduli Analogiche Output AO 4 CHs. 0~10Vdc. 12Bits;GT-4424
