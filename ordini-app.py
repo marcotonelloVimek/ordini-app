@@ -17,7 +17,9 @@ import db
 import distinta
 import documenti
 import lista_utenze as LU
+import composizioni
 import stile as S
+import struttura
 import taglie
 from archivio import DBError
 
@@ -90,8 +92,10 @@ def commesse_timbra(url: str, token: str) -> list[dict]:
 TIMBRA_DB = (_secret("timbra", "url", "TIMBRA_DATABASE_URL"), _secret("timbra", "token", "TIMBRA_AUTH_TOKEN"))
 TIMBRA_APP = _secret("timbra", "app_url", "TIMBRA_APP_URL")
 CHIAVE = _secret("collegamento", "chiave", "COLLEGAMENTO_CHIAVE")
+# Chi può fare ordini (oltre all'admin): diverso da Collaudi. Si può cambiare nei Secrets con [permessi] aree_scrittura.
+AREE_ORDINI_DEFAULT = ["Ufficio Tecnico", "Automazione", "Acquisti"]
 AREE_SCRITTURA = [a.strip() for a in _secret("permessi", "aree_scrittura", "ORDINI_AREE_SCRITTURA").split(",")
-                  if a.strip()] or A.AREE_SCRITTURA_DEFAULT
+                  if a.strip()] or AREE_ORDINI_DEFAULT
 
 
 def _form_login(titolo_campo_utente: bool):
@@ -275,10 +279,10 @@ def carica_in_carrello(testata: dict, righe: list[dict], ordine_id: int | None):
     ss.ver_carrello += 1
 
 
-PAG_LISTA, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO, PAG_ARCHIVIO = (
-    "📄 Ordine da lista utenze", "🛒 Carrello / ordine manuale", "📋 Storico ordini", "🗂️ Catalogo",
-    "💾 Archivio e backup")
-PAGINE = [PAG_LISTA, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO, PAG_ARCHIVIO]
+PAG_LISTA, PAG_CONFIG, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO, PAG_ARCHIVIO = (
+    "📄 Ordine da lista utenze", "🧩 Configuratore", "🛒 Carrello / ordine manuale", "📋 Storico ordini",
+    "🗂️ Catalogo", "💾 Archivio e backup")
+PAGINE = [PAG_LISTA, PAG_CONFIG, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO, PAG_ARCHIVIO]
 
 
 def apri_in_carrello(testata: dict, righe: list[dict], ordine_id: int | None):
@@ -288,7 +292,7 @@ def apri_in_carrello(testata: dict, righe: list[dict], ordine_id: int | None):
 
 
 # ------------------------------------------------------------------ sidebar
-_PAG_DA_LINK = {"lista": PAG_LISTA, "ordine": PAG_ORDINE, "storico": PAG_STORICO}
+_PAG_DA_LINK = {"lista": PAG_LISTA, "configuratore": PAG_CONFIG, "ordine": PAG_ORDINE, "storico": PAG_STORICO}
 if st.query_params.get("p") in _PAG_DA_LINK and not ss.get("_pag_da_link"):  # aperto da Timbra su una pagina
     ss["_pag_da_link"] = True
     ss.nav = _PAG_DA_LINK[st.query_params.get("p")]
@@ -311,7 +315,7 @@ with st.sidebar:
         st.button("Esci", on_click=esci, key="esci_sb")
     if link_timbra():
         st.link_button("↩ Torna a Timbra", link_timbra(), use_container_width=True)
-    for gruppo, voci in (("Ordini", [PAG_LISTA, PAG_ORDINE, PAG_STORICO]), ("Impostazioni", [PAG_CATALOGO, PAG_ARCHIVIO])):
+    for gruppo, voci in (("Ordini", [PAG_LISTA, PAG_CONFIG, PAG_ORDINE, PAG_STORICO]), ("Impostazioni", [PAG_CATALOGO, PAG_ARCHIVIO])):
         S.titolo_menu(st.sidebar, gruppo)
         for voce in voci:
             if S.voce_menu(st.sidebar, voce, voce, voce == pagina) and voce != pagina:
@@ -356,15 +360,11 @@ def pagina_ordine():
             st.warning("Il catalogo è vuoto: caricalo dalla sezione **Catalogo**.")
             return
 
-        f1, f2 = st.columns(2)
-        sezioni = ["Tutte"] + sorted(cat["sezione"].unique())
-        sez = f1.selectbox("Sezione", sezioni)
-        if sez != "Tutte":
-            cat = cat[cat["sezione"] == sez]
-        categorie = ["Tutte"] + sorted(cat["categoria"].unique())
-        categoria = f2.selectbox("Categoria", categorie)
-        if categoria != "Tutte":
-            cat = cat[cat["categoria"] == categoria]
+        gruppo, comp = _scegli_gruppo_componente(cat, "carr")
+        cat = cat[cat["gruppo"] == gruppo]
+        if comp != "Tutti":
+            cat = cat[cat["componente"] == comp]
+        sez, categoria = gruppo, comp  # per la chiave della tabella qui sotto
         f3, f4 = st.columns(2)
         famiglie = ["Tutte"] + sorted(cat["famiglia"].unique())
         famiglia = f3.selectbox("Famiglia", famiglie)
@@ -402,7 +402,7 @@ def pagina_ordine():
             ]
 
         st.caption(f"{len(cat)} articoli trovati · scrivi la quantità nella colonna **Qtà** e premi *Aggiungi*")
-        vista = cat[["modello", "taglia", "codice", "famiglia", "categoria", "sezione"]].copy()
+        vista = cat[["modello", "taglia", "codice", "componente", "famiglia", "gruppo", "id"]].copy()
         vista.insert(0, "Qtà", 0)
         modificata = st.data_editor(
             vista.reset_index(drop=True),
@@ -410,22 +410,25 @@ def pagina_ordine():
             hide_index=True,
             use_container_width=True,
             height=420,
-            disabled=["modello", "taglia", "codice", "famiglia", "categoria", "sezione"],
+            disabled=["modello", "taglia", "codice", "componente", "famiglia", "gruppo"],
             column_config={
                 "Qtà": st.column_config.NumberColumn("Qtà", min_value=0, max_value=9999, step=1, width="small"),
                 "modello": st.column_config.TextColumn("Modello", width="large"),
                 "taglia": st.column_config.TextColumn("Taglia", width="small"),
                 "codice": st.column_config.TextColumn("Codice", width="medium"),
                 "famiglia": st.column_config.TextColumn("Famiglia"),
-                "categoria": st.column_config.TextColumn("Categoria"),
-                "sezione": st.column_config.TextColumn("Sezione", width="small"),
+                "componente": st.column_config.TextColumn("Componente"),
+                "gruppo": st.column_config.TextColumn("Gruppo", width="small"),
+                "id": None,
             },
         )
         scelti = modificata[modificata["Qtà"].fillna(0) > 0]
         if st.button(f"➕ Aggiungi al carrello ({len(scelti)})", type="primary", disabled=scelti.empty,
                      use_container_width=True):
+            per_id = cat.set_index("id").to_dict("index")
             for r in scelti.to_dict("records"):
-                db.aggiungi_al_carrello(ss.carrello, r, int(r["Qtà"]))
+                art = dict(per_id.get(r["id"], r), codice=r["codice"])
+                db.aggiungi_al_carrello(ss.carrello, art, int(r["Qtà"]))
             ss.ver_ricerca += 1
             ss.ver_carrello += 1
             st.toast(f"Aggiunti {len(scelti)} articoli", icon="✅")
@@ -526,8 +529,8 @@ def pagina_ordine():
 
 # ================================================================== DA LISTA UTENZE
 COLONNE_SEZ = {
-    "inverter": ["codice", "descrizione", "potenza", "n_coll", "note"],
-    "brushless": ["codice", "descrizione", "potenza", "n_coll", "cod_azionamento", "note"],
+    "inverter": ["codice", "descrizione", "potenza", "n_coll", "cod_motore", "note"],
+    "brushless": ["codice", "descrizione", "potenza", "n_coll", "cod_azionamento", "cod_motore", "note"],
     "comandi": ["codice", "descrizione", "potenza", "n_coll", "note"],
     "ingressi": ["codice", "descrizione", "tipologia", "n_coll", "note"],
     "uscite": ["codice", "descrizione", "tipologia", "n_coll", "note"],
@@ -550,6 +553,7 @@ ETICHETTE_COL = {
     "potenza": st.column_config.TextColumn("Potenza", width="small"),
     "n_coll": st.column_config.TextColumn("Quanti", width="small"),
     "cod_azionamento": st.column_config.TextColumn("Cod. azionamento"),
+    "cod_motore": st.column_config.TextColumn("Cod. motore"),
     "tipologia": st.column_config.TextColumn("Tipo"),
     "note": st.column_config.TextColumn("Note"),
 }
@@ -587,32 +591,9 @@ def scelte_tecniche(cat: pd.DataFrame) -> dict:
     can = cat[cat["taglia_unita"] == "canali"]
     fam = lambda df: sorted(df["famiglia"].unique())  # noqa: E731
 
-    st.markdown("**Inverter**")
-    c1, c2 = st.columns(2)
-    inv = kw[(kw["sezione"] == "Driver") & ~kw["categoria"].str.contains("accessori|S200|S120", case=False)]
-    s["inv_famiglia"] = _sel_famiglia(c1, "Tipo di inverter", fam(inv), s["inv_famiglia"], "imp_inv_fam",
-                                      help="La taglia (kW) viene scelta in automatico per ogni motore")
-    acc = kw[kw["categoria"].str.contains("G120 accessori", case=False)]
-    s["inv_accessori"] = c2.multiselect("Accessori per ogni inverter (scelti per taglia)", fam(acc),
-                                        [f for f in s["inv_accessori"] if f in fam(acc)], key="imp_inv_acc")
-    c1, c2, c3 = st.columns([2, 1, 2])
-    disp = cat[cat["famiglia"].str.contains("BOP", case=False)]
-    s["inv_display_codice"] = _sel_articolo(c1, "Display inverter", disp, s["inv_display_codice"], "imp_disp",
-                                            nessuno=True)
-    s["inv_display_ogni"] = c2.number_input("1 display ogni … inverter", 0, 50, int(s["inv_display_ogni"]),
-                                            key="imp_disp_ogni", help="0 = nessun display")
-    cu = cat[cat["famiglia"].str.contains("control unit", case=False) & cat["categoria"].str.contains("G120")]
-    s["inv_cu_codice"] = _sel_articolo(c3, "Control unit per ogni inverter", cu, s["inv_cu_codice"], "imp_cu",
-                                       nessuno=True, help="Serve solo se usi i power module PM240-2")
-
-    st.markdown("**Brushless**")
-    c1, c2 = st.columns(2)
-    bl = kw[kw["categoria"].str.contains("S200 driver|S120 driver", case=False)]
-    s["bl_famiglia"] = _sel_famiglia(c1, "Tipo di azionamento", fam(bl), s["bl_famiglia"], "imp_bl_fam",
-                                     help="Se la lista utenze riporta il codice azionamento, si usa quello")
-    blacc = kw[kw["categoria"].str.contains("S200 accessori|S120 accessori", case=False)]
-    s["bl_accessori"] = c2.multiselect("Accessori per ogni azionamento (scelti per taglia)", fam(blacc),
-                                       [f for f in s["bl_accessori"] if f in fam(blacc)], key="imp_bl_acc")
+    st.markdown("**Inverter e azionamenti**")
+    st.caption("Di quali pezzi sono fatti (driver, filtro, motore, memoria SD, BOP…) e come si scelgono si decide in "
+               "**🧩 Configuratore → Regole delle composizioni**: valgono anche per l'ordine dalla lista utenze.")
 
     st.markdown("**Schede ingressi/uscite**")
     c1, c2, c3 = st.columns(3)
@@ -1031,68 +1012,321 @@ def pagina_storico():
                 st.rerun()
 
 
+# ================================================================== CONFIGURATORE
+def vai_al_carrello():
+    ss.nav = PAG_ORDINE
+
+
+def _kits() -> dict:
+    return composizioni.normalizza(db.leggi_impostazioni(C, distinta.DEFAULT).get("composizioni"))
+
+
+def _configura_kit(nome: str, kit: dict, cat: list[dict]):
+    st.caption(f"Scegli quanti {nome.lower()} ti servono e la potenza: la composizione si aggiorna da sola. "
+               "Togli o metti la spunta sui pezzi e cambia la famiglia se serve.")
+    c1, c2, c3 = st.columns([1, 1.2, 2])
+    n = int(c1.number_input("Quanti", 1, 500, 1, key=f"cfg_n_{nome}"))
+    kw = c2.number_input("Potenza motore (kW)", 0.0, 2000.0, 0.0, 0.05, format="%g", key=f"cfg_kw_{nome}")
+    cod_mot = c3.text_input("Codice motore (facoltativo)", key=f"cfg_mot_{nome}",
+                            placeholder="es. 1LE1001-0CB22-2FA4: se è a catalogo si usa quello")
+
+    st.markdown("**Cosa comprende**")
+    scelte = {}
+    for p in kit["pezzi"]:
+        comp = p["componente"]
+        r = st.columns([1.5, 2.6, 2.6])
+        aiuto = composizioni.REGOLE.get(p.get("regola", "taglia"), "")
+        if p.get("regola") == "ogni":
+            aiuto = f"1 ogni {int(p.get('ogni') or 1)} unità"
+        if p.get("solo_se"):
+            aiuto += f" · solo con driver «{p['solo_se']}»"
+        on = r[0].checkbox(comp, value=bool(p.get("attivo", True)) or bool(p.get("obbligatorio")),
+                           disabled=bool(p.get("obbligatorio")), key=f"cfg_on_{nome}_{comp}", help=aiuto)
+        sc = {"attivo": on}
+        fams = composizioni.famiglie(cat, kit["gruppo"], comp)
+        if not fams:
+            r[1].caption(f"⚠️ nessun articolo a catalogo ({kit['gruppo']} → {comp})")
+        else:
+            opz = [""] + fams
+            fam = r[1].selectbox("Famiglia", opz, index=opz.index(p.get("famiglia", "")) if p.get("famiglia", "") in opz
+                                 else 0, key=f"cfg_fam_{nome}_{comp}", label_visibility="collapsed",
+                                 format_func=lambda f: f or "Qualsiasi famiglia", disabled=not on)
+            sc["famiglia"] = fam
+            if p.get("regola") in ("uno", "ogni"):
+                cand = composizioni.candidati(cat, kit["gruppo"], comp, fam) or composizioni.candidati(
+                    cat, kit["gruppo"], comp)
+                codici = [a["codice"] for a in cand]
+                nomi = {a["codice"]: f"{a['modello']} · {a['codice']}" for a in cand}
+                pref = p.get("articolo", "")
+                sc["articolo"] = r[2].selectbox("Articolo", codici, index=codici.index(pref) if pref in codici else 0,
+                                                key=f"cfg_art_{nome}_{comp}_{fam}", label_visibility="collapsed",
+                                                format_func=lambda c: nomi.get(c, c), disabled=not on)
+            else:
+                r[2].caption(aiuto)
+        scelte[comp] = sc
+
+    if not kw:
+        st.info("✍️ Scrivi la **potenza del motore** per scegliere driver, motore e accessori della taglia giusta.")
+        return
+    righe, avvisi = composizioni.componi(kit, cat, kw, n, scelte, cod_motore=cod_mot)
+    tab = composizioni.tabella(righe)
+    st.markdown(f"**Composizione: {n} × {nome.lower()} da {kw:g} kW**")
+    if tab:
+        st.dataframe(pd.DataFrame(tab), hide_index=True, use_container_width=True,
+                     column_config={"Qtà": st.column_config.NumberColumn("Qtà", width="small"),
+                                    "Modello": st.column_config.TextColumn("Modello", width="large")})
+    for a in avvisi:
+        st.warning(a, icon="⚠️")
+    b1, b2 = st.columns([1.3, 1])
+    if b1.button(f"🛒 Aggiungi al carrello ({sum(r['quantita'] for r in righe if r.get('articolo'))} pezzi)",
+                 type="primary", disabled=RO or not tab, key=f"cfg_add_{nome}", use_container_width=True):
+        for r in righe:
+            if r.get("articolo"):
+                db.aggiungi_al_carrello(ss.carrello, {**r["articolo"], "note": f"{nome} {kw:g} kW ×{n}"}, r["quantita"])
+        ss.ver_carrello += 1
+        st.toast(f"{nome} aggiunto al carrello", icon="🛒")
+    b2.button("Vai al carrello →", on_click=vai_al_carrello, key=f"cfg_vai_{nome}", use_container_width=True)
+
+
+def _configura_quadro(cat_df: pd.DataFrame):
+    st.caption("Componenti del quadro elettrico divisi per tipo. Scrivi le quantità nella colonna **Qtà** delle sezioni "
+               "che ti servono e premi *Aggiungi*. Le sezioni vuote si riempiono da **Catalogo → Quadro elettrico** "
+               "(anche importando un Excel).")
+    q = cat_df[cat_df["gruppo"] == "Quadro elettrico"]
+    comps = struttura.componenti_di("Quadro elettrico", sorted(q["componente"].unique()))
+    scelti = []
+    for comp in comps:
+        sub = q[q["componente"] == comp]
+        with st.expander(f"{comp} ({len(sub)})", expanded=False):
+            if sub.empty:
+                st.caption("Nessun articolo a catalogo per questa sezione.")
+                continue
+            v = sub[["modello", "taglia", "codice", "famiglia", "id"]].copy()
+            v.insert(0, "Qtà", 0)
+            ed = st.data_editor(v.reset_index(drop=True), key=f"quadro_{comp}_{ss.get('ver_quadro', 0)}",
+                                hide_index=True, use_container_width=True, disabled=["modello", "taglia", "codice", "famiglia"],
+                                column_config={"Qtà": st.column_config.NumberColumn("Qtà", min_value=0, step=1, width="small"),
+                                               "modello": st.column_config.TextColumn("Modello", width="large"), "id": None})
+            scelti += [r for r in ed.to_dict("records") if (r.get("Qtà") or 0) > 0]
+    if q.empty:
+        st.info("Il catalogo del quadro elettrico è ancora vuoto: le sezioni sono pronte, aggiungi gli articoli da "
+                "**Catalogo → Quadro elettrico**.")
+    per_id = cat_df.set_index("id").to_dict("index")
+    if st.button(f"🛒 Aggiungi al carrello ({len(scelti)} articoli)", type="primary", disabled=RO or not scelti,
+                 key="quadro_add"):
+        for r in scelti:
+            db.aggiungi_al_carrello(ss.carrello, {**per_id[r["id"]], "note": "Quadro elettrico"}, int(r["Qtà"]))
+        ss["ver_quadro"] = ss.get("ver_quadro", 0) + 1
+        ss.ver_carrello += 1
+        st.toast("Componenti del quadro aggiunti al carrello", icon="🛒")
+        st.rerun()
+
+
+def _regole_composizioni(kits: dict, cat_df: pd.DataFrame):
+    st.caption("Qui decidi **di quali pezzi è fatto** ogni tipo di componente e **come si sceglie** ogni pezzo. Valgono sia "
+               "per il configuratore sia per l'ordine automatico dalla lista utenze.")
+    nome = st.selectbox("Composizione", list(kits), key="reg_kit")
+    kit = kits[nome]
+    gruppo = kit["gruppo"]
+    sub = cat_df[cat_df["gruppo"] == gruppo]
+    comps = struttura.componenti_di(gruppo, sorted(sub["componente"].unique()))
+    fams = [""] + sorted(sub["famiglia"].unique())
+    df = pd.DataFrame([{"componente": p["componente"], "famiglia": p.get("famiglia", ""),
+                        "regola": p.get("regola", "taglia"), "ogni": int(p.get("ogni") or 1),
+                        "articolo": p.get("articolo", ""), "attivo": bool(p.get("attivo", True)),
+                        "obbligatorio": bool(p.get("obbligatorio")), "solo_se": p.get("solo_se", "")}
+                       for p in kit["pezzi"]])
+    ed = st.data_editor(
+        df, num_rows="dynamic", hide_index=True, use_container_width=True, key=f"reg_ed_{nome}_{ss.get('ver_reg', 0)}",
+        column_config={
+            "componente": st.column_config.SelectboxColumn("Pezzo", options=comps, required=True),
+            "famiglia": st.column_config.SelectboxColumn("Famiglia", options=fams, width="large",
+                                                         help="Vuoto = qualsiasi articolo di quel tipo"),
+            "regola": st.column_config.SelectboxColumn("Come si sceglie", options=list(composizioni.REGOLE),
+                                                       required=True, help="taglia = per potenza · uno = uno per "
+                                                       "unità · ogni = uno ogni N unità"),
+            "ogni": st.column_config.NumberColumn("N (per «ogni»)", min_value=1, step=1, width="small"),
+            "articolo": st.column_config.TextColumn("Codice preferito", help="Per «uno» e «ogni»: vuoto = il primo"),
+            "attivo": st.column_config.CheckboxColumn("Compreso di serie"),
+            "obbligatorio": st.column_config.CheckboxColumn("Obbligatorio"),
+            "solo_se": st.column_config.TextColumn("Solo con driver", help="Es. PM240: il pezzo serve solo se la "
+                                                   "famiglia del driver contiene questo testo"),
+        })
+    c1, c2, c3 = st.columns([1, 1.2, 2])
+    if c1.button("💾 Salva regole", type="primary", key="reg_salva"):
+        pezzi = []
+        for r in ed.to_dict("records"):
+            if not r.get("componente"):
+                continue
+            p = {"componente": r["componente"], "famiglia": r.get("famiglia") or "",
+                 "regola": r.get("regola") or "taglia", "attivo": bool(r.get("attivo")),
+                 "obbligatorio": bool(r.get("obbligatorio"))}
+            if p["regola"] == "ogni":
+                p["ogni"] = int(r.get("ogni") or 1)
+            if r.get("articolo"):
+                p["articolo"] = str(r["articolo"]).strip()
+            if r.get("solo_se"):
+                p["solo_se"] = str(r["solo_se"]).strip()
+            pezzi.append(p)
+        kits[nome] = {"gruppo": gruppo, "pezzi": pezzi}
+        db.salva_impostazioni(C, {"composizioni": kits})
+        ss["ver_reg"] = ss.get("ver_reg", 0) + 1
+        st.toast("Regole salvate", icon="💾")
+        st.rerun()
+    if nome in composizioni.KIT_DEFAULT and c2.button("↩️ Ripristina standard", key="reg_std"):
+        kits[nome] = composizioni.KIT_DEFAULT[nome]
+        db.salva_impostazioni(C, {"composizioni": kits})
+        ss["ver_reg"] = ss.get("ver_reg", 0) + 1
+        st.rerun()
+    with c3.popover("➕ Nuova composizione", use_container_width=True):
+        nn = st.text_input("Nome", placeholder="es. Inverter G120 con PM240-2, Motoriduttore…", key="reg_nuovo_nome")
+        ng = st.selectbox("Gruppo del catalogo", [g for g in struttura.GRUPPI if g != "Altro"], key="reg_nuovo_g")
+        if st.button("Crea", key="reg_nuovo_ok", disabled=not nn.strip() or nn.strip() in kits):
+            kits[nn.strip()] = {"gruppo": ng, "pezzi": [{"componente": struttura.GRUPPI[ng][0], "famiglia": "",
+                                                         "regola": "taglia", "attivo": True, "obbligatorio": True}]}
+            db.salva_impostazioni(C, {"composizioni": kits})
+            ss["reg_kit"] = nn.strip()
+            st.rerun()
+
+
+def pagina_configuratore():
+    st.title("Configuratore")
+    st.caption("Componi inverter, azionamenti e quadro elettrico scegliendo i pezzi: l'app trova i codici della "
+               "taglia giusta e li manda nel carrello.")
+    kits = _kits()
+    cat_df = db.catalogo(C)
+    cat = cat_df.to_dict("records")
+    etichette = [f"{struttura.ICONE.get(k['gruppo'], '📦')} {n}" for n, k in kits.items()]
+    etichette += ["🗄️ Quadro elettrico"] + ([] if RO else ["🧩 Regole delle composizioni"])
+    tabs = st.tabs(etichette)
+    for tab, (nome, kit) in zip(tabs, kits.items()):
+        with tab:
+            _configura_kit(nome, kit, cat)
+    with tabs[len(kits)]:
+        _configura_quadro(cat_df)
+    if not RO:
+        with tabs[-1]:
+            _regole_composizioni(kits, cat_df)
+
+
 # ================================================================== CATALOGO
+def _scegli_gruppo_componente(cat: pd.DataFrame, chiave: str, con_tutti: bool = True) -> tuple[str, str]:
+    """Gruppo (Inverter, Azionamenti, …, Quadro elettrico) e tipo di componente, con il numero di articoli."""
+    conta_g = cat.groupby("gruppo").size().to_dict()
+    gruppi = [g for g in struttura.GRUPPI if g != "Altro" or conta_g.get("Altro")]
+    gruppi += [g for g in conta_g if g not in gruppi and g]
+    c1, c2 = st.columns([1.2, 1.5])
+    g = c1.selectbox("Gruppo", gruppi, key=f"{chiave}_g",
+                     format_func=lambda x: f"{struttura.ICONE.get(x, '📦')} {x} ({conta_g.get(x, 0)})")
+    sub = cat[cat["gruppo"] == g]
+    conta_c = sub.groupby("componente").size().to_dict()
+    comps = struttura.componenti_di(g, sorted(conta_c))
+    opz = (["Tutti"] if con_tutti else []) + comps
+    comp = c2.selectbox("Tipo di componente", opz, key=f"{chiave}_c_{g}",
+                        format_func=lambda x: f"Tutti ({len(sub)})" if x == "Tutti" else f"{x} ({conta_c.get(x, 0)})")
+    return g, comp
+
+
+def _modello_import() -> bytes:
+    """Excel vuoto per caricare articoli nuovi (motori, servomotori, cavi, quadro elettrico…)."""
+    import io as _io
+    buf = _io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        pd.DataFrame(columns=["Gruppo", "Componente", "Famiglia", "Modello", "Codice", "Potenza"]).to_excel(
+            xw, sheet_name="Articoli", index=False)
+        pd.DataFrame([{"Gruppo": g, "Componente": c} for g, cs in struttura.GRUPPI.items() if g != "Altro"
+                      for c in cs]).to_excel(xw, sheet_name="Tipi di componente", index=False)
+        for ws in xw.book.worksheets:
+            for col, w in zip("ABCDEF", (24, 30, 30, 44, 24, 10)):
+                ws.column_dimensions[col].width = w
+        xw.book["Articoli"]["G1"] = ("Potenza in kW (motori, driver, filtri): serve per scegliere la taglia. "
+                                     "Gruppo e Componente: copiali dal foglio «Tipi di componente».")
+    return buf.getvalue()
+
+
 def pagina_catalogo():
     st.title("Catalogo articoli")
-    st.caption("Modifica direttamente nella tabella; aggiungi righe in fondo. Togli la spunta **Attivo** "
-               "per nascondere un articolo dagli ordini senza cancellarlo. Poi premi **Salva catalogo**.")
-    cat = db.catalogo(C, solo_attivi=False)
-
-    cerca = st.text_input("🔎 Filtra", placeholder="modello, codice, famiglia…")
+    st.caption("Il catalogo è diviso per **gruppo** (Inverter, Azionamenti, PLC, …, Quadro elettrico) e per **tipo di "
+               "componente** (driver, filtro, motore, memoria SD…). Scegli cosa vedere, modifica nella tabella, aggiungi "
+               "righe in fondo e premi **Salva**. Togli **Attivo** per nascondere un articolo senza cancellarlo.")
     if RO:
         st.info("👁️ Sola lettura: il catalogo lo modificano le aree " + ", ".join(AREE_SCRITTURA) + ".")
-    if cerca or RO:
+    cat = db.catalogo(C, solo_attivi=False)
+    g, comp = _scegli_gruppo_componente(cat, "catg")
+    cerca = st.text_input("🔎 Filtra", placeholder="modello, codice, famiglia…", key="cat_cerca")
+    sub = cat[cat["gruppo"] == g]
+    if comp != "Tutti":
+        sub = sub[sub["componente"] == comp]
+    if cerca:
         m = cerca.lower()
-        mask = cat[["sezione", "categoria", "famiglia", "modello", "codice"]].apply(
-            lambda s: s.str.lower().str.contains(m, regex=False)).any(axis=1)
-        if not RO:
-            st.info("Con un filtro attivo la tabella è in sola lettura: toglilo per modificare.")
-        st.dataframe(cat[mask].drop(columns=["id", "taglia_min", "taglia_max", "taglia_unita"]),
-                     hide_index=True, use_container_width=True)
-    else:
-        sezioni = sorted(set(cat["sezione"]) | {"Hardware", "Driver", "Schede I/O", "Altro"})
-        ed = st.data_editor(
-            cat.drop(columns=["id", "taglia"]), num_rows="dynamic", hide_index=True, use_container_width=True, height=560,
-            key="editor_catalogo",
-            column_config={
-                "sezione": st.column_config.SelectboxColumn("Sezione", options=sezioni, required=True),
-                "categoria": st.column_config.TextColumn("Categoria"),
-                "famiglia": st.column_config.TextColumn("Famiglia"),
-                "modello": st.column_config.TextColumn("Modello", required=True, width="large"),
-                "codice": st.column_config.TextColumn("Codice", required=True),
-                "taglia_min": st.column_config.NumberColumn("Taglia da", format="%g",
-                                                            help="Lascia vuoto: la ricavo dal nome"),
-                "taglia_max": st.column_config.NumberColumn("Taglia a", format="%g"),
-                "taglia_unita": st.column_config.SelectboxColumn(
-                    "Unità taglia", options=["", "kW", '"', "canali", "porte", "MB", "m"]),
-                "attivo": st.column_config.CheckboxColumn("Attivo", default=True),
-            },
-        )
+        sub = sub[sub[["categoria", "famiglia", "modello", "codice"]].apply(
+            lambda x: x.str.lower().str.contains(m, regex=False)).any(axis=1)]
+    if sub.empty:
+        st.info(f"Nessun articolo in **{g} → {comp}**." + ("" if RO else
+                " Aggiungilo nella tabella qui sotto (riga vuota in fondo) e premi Salva."))
+
+    comps = struttura.componenti_di(g, sorted(cat.loc[cat["gruppo"] == g, "componente"].unique()))
+    vista = sub.drop(columns=["taglia"]).reset_index(drop=True)
+    cfg = {
+        "id": None,
+        "gruppo": st.column_config.SelectboxColumn("Gruppo", options=list(struttura.GRUPPI), required=True,
+                                                   default=g, width="small"),
+        "componente": st.column_config.SelectboxColumn(
+            "Componente", options=sorted(set(c for x in struttura.GRUPPI.values() for c in x)
+                                         | set(cat["componente"].unique()) - {""}),
+            required=True, default=comp if comp != "Tutti" else comps[0]),
+        "sezione": None,
+        "categoria": st.column_config.TextColumn("Categoria"),
+        "famiglia": st.column_config.TextColumn("Famiglia", help="Gli articoli della stessa famiglia sono "
+                                                "alternative tra cui scegliere per taglia (es. G120C FA)"),
+        "modello": st.column_config.TextColumn("Modello", required=True, width="large"),
+        "codice": st.column_config.TextColumn("Codice", required=True),
+        "taglia_min": st.column_config.NumberColumn("Taglia da", format="%g", help="Lascia vuoto: la ricavo dal nome"),
+        "taglia_max": st.column_config.NumberColumn("Taglia a", format="%g"),
+        "taglia_unita": st.column_config.SelectboxColumn("Unità taglia",
+                                                         options=["", "kW", '"', "canali", "porte", "MB", "m"]),
+        "attivo": st.column_config.CheckboxColumn("Attivo", default=True),
+    }
+    ed = st.data_editor(vista, num_rows="fixed" if RO else "dynamic", disabled=RO, hide_index=True,
+                        use_container_width=True, height=min(620, 40 + 35 * (len(vista) + 2)),
+                        key=f"editor_catalogo_{g}_{comp}_{cerca}_{ss.get('ver_catalogo', 0)}", column_config=cfg)
+    if not RO:
         b1, b2 = st.columns([1, 3])
-        if b1.button("💾 Salva catalogo", type="primary"):
-            db.salva_catalogo(C, ed)
-            ss.pop("editor_catalogo", None)
+        if b1.button("💾 Salva", type="primary"):
+            nuovi = ed.copy()
+            nuovi["gruppo"] = nuovi["gruppo"].fillna(g).replace("", g)
+            if comp != "Tutti":
+                nuovi["componente"] = nuovi["componente"].fillna(comp).replace("", comp)
+            resto = cat[~cat["id"].isin(sub["id"])].drop(columns=["taglia"])
+            db.salva_catalogo(C, pd.concat([resto, nuovi], ignore_index=True))
+            ss["ver_catalogo"] = ss.get("ver_catalogo", 0) + 1
             st.toast("Catalogo salvato", icon="💾")
             st.rerun()
         if b2.button("📏 Ricalcola tutte le taglie dai nomi",
                      help="Sovrascrive le taglie inserite a mano con quelle lette dal nome del modello"):
             db.ricalcola_taglie(C)
-            ss.pop("editor_catalogo", None)
+            ss["ver_catalogo"] = ss.get("ver_catalogo", 0) + 1
             st.rerun()
 
     c1, c2 = st.columns(2)
     with c1, st.container(border=True):
-        st.markdown("**Aggiorna da una matrice Excel**")
-        st.caption("Legge i fogli Database_hardware, Database_driver e Database_schede_siemens "
-                   "e aggiunge solo gli articoli nuovi.")
-        up = st.file_uploader("Matrice .xlsm / .xlsx", type=["xlsm", "xlsx"], key="up_catalogo", disabled=RO)
+        st.markdown("**Aggiungi articoli da Excel**")
+        st.caption("Una matrice (fogli Database_…) oppure un Excel/CSV con le colonne Gruppo, Componente, Famiglia, "
+                   "Modello, Codice: comodo per caricare motori Innomotics o i componenti del quadro elettrico. "
+                   "Vengono aggiunti solo gli articoli nuovi.")
+        st.download_button("⬇️ Modello Excel da compilare", _modello_import(), "modello_articoli.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           help="Foglio «Articoli» da riempire e foglio «Tipi di componente» con i nomi da usare")
+        up = st.file_uploader("File .xlsm / .xlsx / .csv", type=["xlsm", "xlsx", "csv"], key="up_catalogo",
+                              disabled=RO)
         if up is not None and st.button("Importa articoli nuovi", disabled=RO):
-            nuovi, letti = db.aggiorna_catalogo_da_matrice(C, up)
+            nuovi, letti = db.aggiorna_catalogo_da_file(C, up, up.name)
             st.success(f"Letti {letti} articoli, aggiunti {nuovi} nuovi.")
     with c2, st.container(border=True):
         st.markdown("**Esporta catalogo**")
-        st.caption("CSV con separatore ; apribile in Excel.")
-        st.download_button("⬇️ Scarica CSV", cat.drop(columns="id").to_csv(sep=";", index=False).encode("utf-8-sig"),
+        st.caption("CSV con separatore ; apribile in Excel. Lo stesso formato si può reimportare.")
+        st.download_button("⬇️ Scarica CSV",
+                           cat.drop(columns=["id", "taglia"]).to_csv(sep=";", index=False).encode("utf-8-sig"),
                            file_name="catalogo.csv", mime="text/csv")
 
 
@@ -1128,7 +1362,7 @@ def pagina_archivio():
 
 
 try:
-    {PAG_LISTA: pagina_lista, PAG_ORDINE: pagina_ordine, PAG_STORICO: pagina_storico,
+    {PAG_LISTA: pagina_lista, PAG_CONFIG: pagina_configuratore, PAG_ORDINE: pagina_ordine, PAG_STORICO: pagina_storico,
      PAG_CATALOGO: pagina_catalogo, PAG_ARCHIVIO: pagina_archivio}[pagina]()
 except DBError as e:
     st.error(f"Errore dell'archivio: {e}")

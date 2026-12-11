@@ -5,6 +5,7 @@ import math
 import re
 from collections import OrderedDict
 
+import composizioni
 from lista_utenze import numero
 from taglie import etichetta, scegli_per_taglia
 
@@ -40,6 +41,7 @@ DEFAULT = {
     "comandi_ingressi": 0,       # ingressi (feedback termica) per ogni motore a comando diretto
     "emergenze_ingressi": True,  # le emergenze della lista utenze occupano ingressi
     "standard_io": STANDARD_IO,  # segnali standard nominativi per macchina
+    "composizioni": composizioni.KIT_DEFAULT,  # di quali pezzi sono fatti inverter e azionamenti (Configuratore)
     "io_byte_inizio": {"Spirale": 50, "Forno": 0},
     "io_word_inizio": {"Spirale": 500, "Forno": 100},
     "bu_bianca_codice": "6ES7193-6BP00-0DA0",
@@ -167,21 +169,74 @@ def calcola(utenze: dict[str, list[dict]], varie: dict, catalogo: list[dict], s:
         driver.append(dr)
         return dr
 
+    # ------------------------------------------------ inverter e brushless: stesse composizioni del Configuratore
+    kits = composizioni.normalizza(s.get("composizioni"))
+    mancanti: dict[str, dict] = {}  # pezzi senza articoli a catalogo: un solo avviso per tipo, con i codici
+
+    def componi_utenza(kit, u, kw, n, cod_driver=""):
+        righe, avv = composizioni.componi(kit, catalogo, kw, n, cod_driver=cod_driver,
+                                          cod_motore=u.get("cod_motore", ""), ogni_a_parte=True)
+        for a in avv:
+            comp = a.split(":", 1)[0]
+            if "nessun articolo a catalogo" in a:
+                m = mancanti.setdefault(f"{kit['gruppo']} → {comp}", {"utenze": [], "codici": []})
+                m["utenze"].append(u["codice"])
+                if comp in composizioni.MOTORI and re.search(r"[A-Za-z0-9]{4}", u.get("cod_motore") or "") \
+                        and u["cod_motore"] not in m["codici"]:
+                    m["codici"].append(u["cod_motore"])
+            elif u.get("ordina", True):
+                d.avvisi.append(f"{u['codice']}: {a}")
+        return righe
+
+    def accessori_e_conteggi(righe, gruppo_dist, u, kw, drs, ogni_pezzi):
+        for r in righe:
+            if r["regola"] == "ogni":
+                ogni_pezzi.setdefault(r["componente"], {"pezzo": r["pezzo"], "dr": []})["dr"].extend(drs)
+                continue
+            art = r["articolo"]
+            if r["componente"] == "Driver":
+                continue  # già aggiunto
+            d.aggiungi(art, r["quantita"], gruppo_dist, f"{u['codice']} ({kw:g} kW)")
+            if r["componente"] in composizioni.MOTORI:
+                for dr in drs:
+                    dr["motore"] = art["codice"]
+            else:
+                for dr in drs:
+                    dr["accessori"].append(art)
+
+    def pezzi_ogni(ogni_pezzi, kit, gruppo_dist, nome_unita):
+        for comp, x in ogni_pezzi.items():
+            p, drs = x["pezzo"], x["dr"]
+            ogni = max(1, int(p.get("ogni") or 1))
+            cand = composizioni.candidati(catalogo, kit["gruppo"], comp, p.get("famiglia", "")) or \
+                composizioni.candidati(catalogo, kit["gruppo"], comp)
+            art = d.articolo(p.get("articolo", "")) if p.get("articolo") else None
+            art = art or (cand[0] if cand else None)
+            if not art or not drs:
+                if drs:
+                    d.avvisi.append(f"{comp}: nessun articolo a catalogo ({kit['gruppo']} → {comp}).")
+                continue
+            d.aggiungi(art, math.ceil(len(drs) / ogni), gruppo_dist,
+                       f"1 {comp.lower()} ogni {ogni} {nome_unita} ({len(drs)} {nome_unita})")
+            for dr in drs[::ogni]:
+                dr["accessori"].insert(0, art)
+
     # ------------------------------------------------ inverter
-    fam_inv = d.famiglia(s["inv_famiglia"])
+    kit_inv = kits["Inverter"]
+    ogni_inv: dict = {}
     n_inverter = 0
-    inv_ordinati = []
     for u in utenze.get("inverter", []):
         ordina = u.get("ordina", True)
         kw = numero(u.get("potenza"))
         n = n_coll(u)
-        art = scegli_per_taglia(fam_inv, kw) if kw is not None else None
+        righe = componi_utenza(kit_inv, u, kw, n) if kw is not None else []
+        art = next((r["articolo"] for r in righe if r["componente"] == "Driver"), None)
+        drs = []
         for i in range(1, n + 1):
             nome = f"{u['codice']}{'_' + str(i) if n > 1 else ''} - {u.get('descrizione', '')}"
             dr = nuovo_driver(nome, u, kw, art, ordina,
                               "" if ordina else "Predisposto / solo spazio: non ordinato")
-            if ordina:
-                inv_ordinati.append(dr)
+            drs.append(dr)
         if not ordina:
             continue
         if kw is None:
@@ -192,58 +247,30 @@ def calcola(utenze: dict[str, list[dict]], varie: dict, catalogo: list[dict], s:
             continue
         d.aggiungi(art, n, "Inverter", f"{u['codice']} ({kw:g} kW)" + (f" ×{n}" if n > 1 else ""))
         n_inverter += n
-        if s.get("inv_cu_codice"):
-            d.aggiungi_codice(s["inv_cu_codice"], n, "Inverter", f"{u['codice']} control unit")
-            cu = d.articolo(s["inv_cu_codice"])
-            if cu:
-                for dr in inv_ordinati[-n:]:
-                    dr["accessori"].append(cu)
-        for fam in s["inv_accessori"]:
-            acc = scegli_per_taglia(d.famiglia(fam), kw)
-            if acc:
-                d.aggiungi(acc, n, "Inverter", f"{u['codice']} ({kw:g} kW)")
-                for dr in inv_ordinati[-n:]:
-                    dr["accessori"].append(acc)
-            else:
-                d.avvisi.append(f"{u['codice']}: nessun «{fam}» adatto a {kw:g} kW.")
-    ogni = int(s.get("inv_display_ogni") or 0)
-    if n_inverter and ogni and s.get("inv_display_codice"):
-        n_disp = math.ceil(n_inverter / ogni)
-        d.aggiungi_codice(s["inv_display_codice"], n_disp, "Inverter",
-                          f"1 display ogni {ogni} inverter ({n_inverter} inverter)")
-        disp = d.articolo(s["inv_display_codice"])
-        if disp:
-            for dr in inv_ordinati[::ogni]:
-                dr["accessori"].insert(0, disp)
+        accessori_e_conteggi(righe, "Inverter", u, kw, drs, ogni_inv)
+    pezzi_ogni(ogni_inv, kit_inv, "Inverter", "inverter")
 
     # ------------------------------------------------ brushless (IP dalla decina successiva)
     if utenze.get("brushless"):
         ip_host = (ip_host // 10 + 1) * 10 - 1
-    fam_bl = d.famiglia(s["bl_famiglia"])
+    kit_bl = kits["Azionamento brushless"]
+    ogni_bl: dict = {}
     n_assi = 0
     for u in utenze.get("brushless", []):
         ordina = u.get("ordina", True)
         kw = numero(u.get("potenza"))
         n = n_coll(u)
-        art = d.articolo(u.get("cod_azionamento", "")) if u.get("cod_azionamento") else None
-        perche = f"{u['codice']} codice azionamento indicato in lista utenze"
-        if not art and kw is not None:
-            art = scegli_per_taglia(fam_bl, kw)
-            perche = f"{u['codice']} ({kw:g} kW)"
-        taglia_drive = (_val(art.get("taglia_max")) if art else None) or kw or 0
-        accessori = []
-        for fam in s["bl_accessori"]:
-            acc = scegli_per_taglia(d.famiglia(fam), taglia_drive)
-            if acc:
-                accessori.append(acc)
-            elif ordina:
-                d.avvisi.append(f"{u['codice']}: nessun «{fam}» adatto a {taglia_drive:g} kW.")
+        righe = componi_utenza(kit_bl, u, kw, n, cod_driver=u.get("cod_azionamento", ""))
+        drv = next((r for r in righe if r["componente"] == "Driver"), None)
+        art = drv["articolo"] if drv else None
+        perche = f"{u['codice']} codice azionamento indicato in lista utenze" if drv and drv.get("nota", "").startswith(
+            "codice") else f"{u['codice']} ({kw:g} kW)" if kw is not None else u["codice"]
         nomi_assi = ["Master", "Slave"] if n == 2 else [str(i) for i in range(1, n + 1)]
+        drs = []
         for i in range(1, n + 1):
             nome = f"{u['codice']}{'_' + str(i) if n > 1 else ''} - {u.get('descrizione', '')}" + \
                    (f" {nomi_assi[i - 1]}" if n > 1 else "")
-            dr = nuovo_driver(nome, u, kw, art, ordina, "" if ordina else "Non ordinato")
-            dr["accessori"] = list(accessori)
+            drs.append(nuovo_driver(nome, u, kw, art, ordina, "" if ordina else "Non ordinato"))
         if not ordina:
             continue
         if not art:
@@ -251,8 +278,16 @@ def calcola(utenze: dict[str, list[dict]], varie: dict, catalogo: list[dict], s:
             continue
         d.aggiungi(art, n, "Brushless", perche + (f" × {n} assi" if n > 1 else ""))
         n_assi += n
-        for acc in accessori:
-            d.aggiungi(acc, n, "Brushless", f"{u['codice']} (azionamento {taglia_drive:g} kW)")
+        accessori_e_conteggi(righe, "Brushless", u, kw or (_val(art.get("taglia_max")) or 0), drs, ogni_bl)
+    pezzi_ogni(ogni_bl, kit_bl, "Brushless", "assi")
+
+    for dove, m in mancanti.items():
+        comp = dove.split(" → ")[-1]
+        d.avvisi.append(f"**{comp}**: nessun articolo a catalogo ({dove}), quindi non è nell'ordine per "
+                        f"{_elenco_codici(m['utenze'])}." + (f" Codici della lista utenze da aggiungere al catalogo: "
+                                                             f"{', '.join(m['codici'])}." if m["codici"] else
+                                                             " Aggiungili al catalogo oppure togli il pezzo dalla "
+                                                             "composizione (Configuratore → Regole)."))
 
     # ------------------------------------------------ comandi diretti / emergenze (non a catalogo)
     com = attive("comandi")

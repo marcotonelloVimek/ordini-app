@@ -21,11 +21,25 @@ Senza Secrets l'app parte senza login e salva in `dati/ordini.db`.
   «📦 Ordini materiale» di Timbra, collegamento firmato con la chiave condivisa, valido 10 minuti).
 - **Commesse di Timbra**: la commessa della lista utenze viene riconosciuta da sola (anche se scritta
   diversamente, es. 079626 ↔ C079626) e nell'ordine manuale si sceglie dall'elenco.
-- **Permessi**: fanno ordini l'admin e le aree in `[permessi] aree_scrittura`; gli altri consultano.
+- **Permessi**: fanno ordini l'admin, Ufficio Tecnico, Automazione e Acquisti (si cambia con
+  `[permessi] aree_scrittura`); gli altri consultano.
 - **Archivio su Turso**: ordini e catalogo non si perdono ai riavvii di Streamlit Cloud.
   Backup e ripristino da «💾 Archivio e backup».
 
 ## Come si usa
+
+**🧩 Configuratore** – scegli il tipo (Inverter, Azionamento brushless…), quanti e la potenza del motore,
+spunta i pezzi che vuoi (driver, control unit, filtro, reattanza, resistenza, motore, memoria SD, BOP…):
+l'app mostra la composizione con i codici della taglia giusta e la manda nel carrello. Nella scheda
+**Quadro elettrico** i componenti sono divisi per tipo (sezionatore, magnetotermici, salvamotori,
+teleruttori, alimentatori 24V, morsetti…). In **Regole delle composizioni** si decide di quali pezzi è fatto
+ogni tipo e come si sceglie ogni pezzo (per taglia, uno per unità, uno ogni N): le stesse regole valgono
+per l'ordine dalla lista utenze (es. motore preso dal codice in lista utenze, BOP ogni 5 inverter).
+
+**🗂️ Catalogo** – diviso per gruppo (Inverter, Azionamenti brushless, PLC, Schede I/O, Pannello, Rete,
+Quadro elettrico) e per tipo di componente. Motori, servomotori, cavi e componenti del quadro si
+caricano anche da Excel con il «Modello Excel da compilare».
+
 
 **📄 Ordine da lista utenze** (la strada consigliata: non serve fare nulla)
 
@@ -95,6 +109,8 @@ controlla/correggi le taglie, importa gli articoli nuovi da una matrice aggiorna
 | `stile.py` | Stile grafico Vimek (come Timbra e Collaudi): blu RGB 5;35;65, logo, menu a pulsanti |
 | `logo.png` | Logo Vimek orizzontale per i documenti |
 | `vimek_logo.png` | Logo Vimek del menu (come Timbra e Collaudi) |
+| `struttura.py` | Gruppi e tipi di componente del catalogo (anche Quadro elettrico) |
+| `composizioni.py` | Di quali pezzi sono fatti inverter e azionamenti, e come si sceglie ogni pezzo |
 | `taglie.py` | Calcolo della taglia (kW, pollici, canali, porte…) dal nome dell'articolo |
 | `catalogo_iniziale.csv` | Catalogo di partenza (separatore `;`) |
 | `.streamlit/config.toml` | Tema con il blu Vimek |

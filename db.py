@@ -18,6 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from archivio import DBError, _Locale, _Turso
+from struttura import classifica
 from taglie import calcola_taglia, etichetta
 
 BASE_DIR = Path(__file__).parent
@@ -38,7 +39,7 @@ SCHEMA = [
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         sezione TEXT NOT NULL DEFAULT '', categoria TEXT NOT NULL DEFAULT '', famiglia TEXT NOT NULL DEFAULT '',
         modello TEXT NOT NULL, codice TEXT NOT NULL, attivo INTEGER NOT NULL DEFAULT 1,
-        taglia_min REAL, taglia_max REAL, taglia_unita TEXT)""",
+        taglia_min REAL, taglia_max REAL, taglia_unita TEXT, gruppo TEXT, componente TEXT)""",
     """CREATE TABLE IF NOT EXISTS impostazioni (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS ordini (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,15 +48,17 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS righe_ordine (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ordine_id INTEGER NOT NULL, sezione TEXT DEFAULT '', categoria TEXT DEFAULT '', famiglia TEXT DEFAULT '',
-        modello TEXT DEFAULT '', codice TEXT NOT NULL, quantita INTEGER NOT NULL, note TEXT DEFAULT '')""",
+        modello TEXT DEFAULT '', codice TEXT NOT NULL, quantita INTEGER NOT NULL, note TEXT DEFAULT '',
+        gruppo TEXT DEFAULT '')""",
     "CREATE INDEX IF NOT EXISTS ix_righe_ordine ON righe_ordine(ordine_id)",
 ]
 COLONNE = {
     "articoli": ["id", "sezione", "categoria", "famiglia", "modello", "codice", "attivo", "taglia_min", "taglia_max",
-                 "taglia_unita"],
+                 "taglia_unita", "gruppo", "componente"],
     "impostazioni": ["chiave", "valore"],
     "ordini": ["id", "commessa", "impianto", "richiedente", "note", "stato", "creato_il", "modificato_il"],
-    "righe_ordine": ["id", "ordine_id", "sezione", "categoria", "famiglia", "modello", "codice", "quantita", "note"],
+    "righe_ordine": ["id", "ordine_id", "sezione", "categoria", "famiglia", "modello", "codice", "quantita", "note",
+                     "gruppo"],
 }
 
 
@@ -101,9 +104,17 @@ def init_db(c: Archivio) -> None:
     c.b.run([(s, ()) for s in SCHEMA])
     # aggiornamento di archivi creati con la prima versione (senza taglie)
     colonne = {r["name"] for r in c.q("PRAGMA table_info(articoli)")}
-    for col, tipo in (("taglia_min", "REAL"), ("taglia_max", "REAL"), ("taglia_unita", "TEXT")):
+    for col, tipo in (("taglia_min", "REAL"), ("taglia_max", "REAL"), ("taglia_unita", "TEXT"),
+                      ("gruppo", "TEXT"), ("componente", "TEXT")):
         if col not in colonne:
             c.q(f"ALTER TABLE articoli ADD COLUMN {col} {tipo}")
+    if "gruppo" not in {r["name"] for r in c.q("PRAGMA table_info(righe_ordine)")}:
+        c.q("ALTER TABLE righe_ordine ADD COLUMN gruppo TEXT DEFAULT ''")  # per il riepilogo in Timbra
+    # articoli senza gruppo/componente (archivi creati prima della divisione per componenti): li assegno io
+    da_fare = c.q("SELECT id, sezione, categoria, famiglia, modello FROM articoli WHERE gruppo IS NULL OR gruppo = ''")
+    if da_fare:
+        c.tx([("UPDATE articoli SET gruppo=?, componente=? WHERE id=?",
+               classifica(r["sezione"], r["categoria"], r["famiglia"], r["modello"]) + (r["id"],)) for r in da_fare])
     if c.q("SELECT COUNT(*) AS n FROM articoli")[0]["n"] == 0 and CATALOGO_CSV.exists():
         with open(CATALOGO_CSV, encoding="utf-8") as f:
             _inserisci_articoli(c, list(csv.DictReader(f, delimiter=";")))
@@ -126,11 +137,17 @@ def _stmt_articolo(r: dict, attivo: int = 1, taglia: tuple | None = None):
     modello, codice = pulisci(r.get("modello")), pulisci(r.get("codice"))
     if not modello or not codice:
         return None
-    cat, fam = pulisci(r.get("categoria")), pulisci(r.get("famiglia"))
+    cat, fam, sez = pulisci(r.get("categoria")), pulisci(r.get("famiglia")), pulisci(r.get("sezione"))
     tmin, tmax, u = taglia if taglia else calcola_taglia(cat, fam, modello)
+    gruppo, comp = pulisci(r.get("gruppo")), pulisci(r.get("componente"))
+    if not gruppo or not comp:  # non indicati: li ricavo da categoria/famiglia/modello
+        g2, c2 = classifica(sez, cat, fam, modello)
+        gruppo, comp = gruppo or g2, comp or c2
+    if not sez:
+        sez = gruppo
     return ("INSERT INTO articoli (sezione, categoria, famiglia, modello, codice, attivo, taglia_min, taglia_max,"
-            " taglia_unita) VALUES (?,?,?,?,?,?,?,?,?)",
-            (pulisci(r.get("sezione")), cat, fam, modello, codice, attivo, tmin, tmax, u))
+            " taglia_unita, gruppo, componente) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (sez, cat, fam, modello, codice, attivo, tmin, tmax, u, gruppo, comp))
 
 
 def _inserisci_articoli(c: Archivio, righe: list[dict]) -> int:
@@ -142,14 +159,14 @@ def _inserisci_articoli(c: Archivio, righe: list[dict]) -> int:
 
 # ---------------------------------------------------------------- catalogo
 def catalogo(c: Archivio, solo_attivi: bool = True) -> pd.DataFrame:
-    q = ("SELECT id, sezione, categoria, famiglia, modello, codice, taglia_min, taglia_max, taglia_unita, attivo"
-         " FROM articoli")
+    q = ("SELECT id, gruppo, componente, sezione, categoria, famiglia, modello, codice, taglia_min, taglia_max,"
+         " taglia_unita, attivo FROM articoli")
     if solo_attivi:
         q += " WHERE attivo = 1"
-    q += " ORDER BY sezione, categoria, famiglia, taglia_unita, taglia_min, taglia_max, modello"
-    df = pd.DataFrame(c.q(q), columns=["id", "sezione", "categoria", "famiglia", "modello", "codice",
-                                        "taglia_min", "taglia_max", "taglia_unita", "attivo"])
-    for col in ("sezione", "categoria", "famiglia", "modello", "codice"):
+    q += " ORDER BY gruppo, componente, categoria, famiglia, taglia_unita, taglia_min, taglia_max, modello"
+    df = pd.DataFrame(c.q(q), columns=["id", "gruppo", "componente", "sezione", "categoria", "famiglia", "modello",
+                                        "codice", "taglia_min", "taglia_max", "taglia_unita", "attivo"])
+    for col in ("gruppo", "componente", "sezione", "categoria", "famiglia", "modello", "codice"):
         df[col] = df[col].fillna("").astype(str)
     df["taglia_min"] = pd.to_numeric(df["taglia_min"], errors="coerce")
     df["taglia_max"] = pd.to_numeric(df["taglia_max"], errors="coerce")
@@ -199,6 +216,58 @@ def leggi_catalogo_da_matrice(file) -> list[dict]:
             righe.append({"sezione": sezione, "categoria": cat, "famiglia": fam, "modello": mod, "codice": cod})
     wb.close()
     return righe
+
+
+_SINONIMI = {"gruppo": "gruppo", "componente": "componente", "tipo componente": "componente", "tipo": "componente",
+             "sezione": "sezione", "categoria": "categoria", "famiglia": "famiglia", "serie": "famiglia",
+             "modello": "modello", "descrizione": "modello", "articolo": "modello", "codice": "codice",
+             "codice articolo": "codice", "mlfb": "codice", "taglia_min": "taglia_min", "taglia_max": "taglia_max",
+             "taglia_unita": "taglia_unita", "potenza": "taglia_max"}
+
+
+def leggi_articoli_da_tabella(file, nome: str) -> list[dict]:
+    """Excel o CSV con una riga di intestazione (Gruppo, Componente, Famiglia, Modello, Codice, …)."""
+    if nome.lower().endswith(".csv"):
+        raw = file.getvalue() if hasattr(file, "getvalue") else open(file, "rb").read()
+        testo = raw.decode("utf-8-sig", errors="replace")
+        sep = ";" if testo.count(";") >= testo.count(",") else ","
+        df = pd.read_csv(io.StringIO(testo), sep=sep, dtype=str)
+    else:
+        df = pd.read_excel(file, dtype=str)
+    mappa = {col: _SINONIMI.get(" ".join(str(col).lower().split())) for col in df.columns}
+    df = df.rename(columns={k: v for k, v in mappa.items() if v}).loc[:, [v for v in mappa.values() if v]]
+    if "modello" not in df or "codice" not in df:
+        raise DBError("Nel file servono almeno le colonne «Modello» (o «Descrizione») e «Codice».")
+    out = []
+    for r in df.fillna("").to_dict("records"):
+        if pulisci(r.get("modello")) and pulisci(r.get("codice")):
+            if "taglia_max" in r and not r.get("taglia_min"):
+                r["taglia_min"] = r["taglia_max"]
+            out.append(r)
+    return out
+
+
+def aggiorna_catalogo_da_file(c: Archivio, file, nome: str) -> tuple[int, int]:
+    """Matrice (fogli Database_…) oppure tabella generica. Aggiunge solo gli articoli nuovi. Ritorna (nuovi, letti)."""
+    righe = []
+    if not nome.lower().endswith(".csv"):
+        righe = leggi_catalogo_da_matrice(file)
+        if hasattr(file, "seek"):
+            file.seek(0)
+    if not righe:
+        righe = leggi_articoli_da_tabella(file, nome)
+    esistenti = {(pulisci(r["modello"]), pulisci(r["codice"])) for r in c.q("SELECT modello, codice FROM articoli")}
+    nuovi = [r for r in righe if (pulisci(r["modello"]), pulisci(r["codice"])) not in esistenti]
+    stmts = []
+    for r in nuovi:
+        tmin, tmax = _num(r.get("taglia_min")), _num(r.get("taglia_max"))
+        u = pulisci(r.get("taglia_unita")) or ("kW" if tmin is not None else "")
+        stmt = _stmt_articolo(r, 1, (tmin, tmax if tmax is not None else tmin, u) if tmin is not None else None)
+        if stmt:
+            stmts.append(stmt)
+    if stmts:
+        c.tx(stmts)
+    return len(stmts), len(righe)
 
 
 def aggiorna_catalogo_da_matrice(c: Archivio, file) -> tuple[int, int]:
@@ -255,10 +324,11 @@ def _ora() -> str:
 
 
 def _stmt_righe(ordine_id: int, righe: list[dict]) -> list:
-    return [("INSERT INTO righe_ordine (ordine_id, sezione, categoria, famiglia, modello, codice, quantita, note)"
-             " VALUES (?,?,?,?,?,?,?,?)",
+    return [("INSERT INTO righe_ordine (ordine_id, sezione, categoria, famiglia, modello, codice, quantita, note,"
+             " gruppo) VALUES (?,?,?,?,?,?,?,?,?)",
              (ordine_id, r.get("sezione", "") or "", r.get("categoria", "") or "", r.get("famiglia", "") or "",
-              r.get("modello", "") or "", r["codice"], int(r["quantita"]), r.get("note", "") or ""))
+              r.get("modello", "") or "", r["codice"], int(r["quantita"]), r.get("note", "") or "",
+              r.get("gruppo", "") or r.get("sezione", "") or ""))
             for r in righe]
 
 
@@ -297,7 +367,7 @@ def elenco_ordini(c: Archivio) -> pd.DataFrame:
 
 def leggi_ordine(c: Archivio, ordine_id: int) -> tuple[dict, list[dict]]:
     t = c.q("SELECT * FROM ordini WHERE id=?", (ordine_id,))
-    righe = c.q("SELECT sezione, categoria, famiglia, modello, codice, quantita, note FROM righe_ordine"
+    righe = c.q("SELECT sezione, categoria, famiglia, modello, codice, quantita, note, gruppo FROM righe_ordine"
                 " WHERE ordine_id=? ORDER BY id", (ordine_id,))
     if not t:
         raise DBError(f"Ordine #{ordine_id} non trovato.")
@@ -379,6 +449,7 @@ def aggiungi_al_carrello(carrello: dict, articolo: dict, quantita: int) -> None:
     else:
         carrello[cod] = {
             "sezione": articolo.get("sezione", ""), "categoria": articolo.get("categoria", ""),
+            "gruppo": articolo.get("gruppo", "") or articolo.get("sezione", ""),
             "famiglia": articolo.get("famiglia", ""), "modello": articolo.get("modello", ""),
             "codice": cod, "quantita": int(quantita), "note": articolo.get("note", "") or "",
         }
