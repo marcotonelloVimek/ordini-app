@@ -51,7 +51,8 @@ SCHEMA = [
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ordine_id INTEGER NOT NULL, sezione TEXT DEFAULT '', categoria TEXT DEFAULT '', famiglia TEXT DEFAULT '',
         modello TEXT DEFAULT '', codice TEXT NOT NULL, quantita INTEGER NOT NULL, note TEXT DEFAULT '',
-        gruppo TEXT DEFAULT '')""",
+        gruppo TEXT DEFAULT '', qta_arrivata INTEGER DEFAULT 0, arrivato_il TEXT DEFAULT '',
+        nota_arrivo TEXT DEFAULT '')""",
     "CREATE INDEX IF NOT EXISTS ix_righe_ordine ON righe_ordine(ordine_id)",
     """CREATE TABLE IF NOT EXISTS storia_stati (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,8 +60,11 @@ SCHEMA = [
         utente TEXT DEFAULT '', area TEXT DEFAULT '', registrato_il TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS ix_storia_stati ON storia_stati(ordine_id)",
 ]
-# Stati che il magazzino può segnare (arrivo del materiale in sede). "Inviato" serve a correggere un arrivo segnato per errore.
-STATI_MAGAZZINO = ["Inviato", "Ricevuto parziale", "Ricevuto"]
+# Stati scelti da chi fa gli ordini. Dopo «Inviato» lo stato lo decidono gli arrivi che il magazzino segna
+# riga per riga: niente arrivato = Inviato, qualcosa = Ricevuto parziale, tutto = Ricevuto.
+STATI_ORDINE = ["Bozza", "Inviato", "Annullato"]
+STATI_IN_ARRIVO = ["Inviato", "Ricevuto parziale", "Ricevuto"]  # ordini di cui il magazzino segna gli arrivi
+STATI_MAGAZZINO = STATI_IN_ARRIVO
 STATI_ARRIVO = ("Ricevuto parziale", "Ricevuto")
 COLONNE = {
     "articoli": ["id", "sezione", "categoria", "famiglia", "modello", "codice", "attivo", "taglia_min", "taglia_max",
@@ -69,7 +73,7 @@ COLONNE = {
     "ordini": ["id", "commessa", "impianto", "richiedente", "note", "stato", "creato_il", "modificato_il",
                "arrivato_il", "nota_arrivo"],
     "righe_ordine": ["id", "ordine_id", "sezione", "categoria", "famiglia", "modello", "codice", "quantita", "note",
-                     "gruppo"],
+                     "gruppo", "qta_arrivata", "arrivato_il", "nota_arrivo"],
     "storia_stati": ["id", "ordine_id", "stato", "data", "nota", "utente", "area", "registrato_il"],
 }
 
@@ -114,7 +118,7 @@ def apri_archivio(path=None, turso_url: str | None = None, turso_token: str | No
 
 # Da aumentare a ogni modifica dello schema: l'app rifà l'aggiornamento dell'archivio anche se il collegamento
 # era già aperto (Streamlit Cloud tiene in memoria quello della versione precedente).
-VERSIONE_SCHEMA = 4
+VERSIONE_SCHEMA = 5
 
 
 def init_db(c: Archivio) -> None:
@@ -125,8 +129,13 @@ def init_db(c: Archivio) -> None:
                       ("gruppo", "TEXT"), ("componente", "TEXT")):
         if col not in colonne:
             c.q(f"ALTER TABLE articoli ADD COLUMN {col} {tipo}")
-    if "gruppo" not in {r["name"] for r in c.q("PRAGMA table_info(righe_ordine)")}:
+    col_righe = {r["name"] for r in c.q("PRAGMA table_info(righe_ordine)")}
+    if "gruppo" not in col_righe:
         c.q("ALTER TABLE righe_ordine ADD COLUMN gruppo TEXT DEFAULT ''")  # per il riepilogo in Timbra
+    for col, tipo in (("qta_arrivata", "INTEGER DEFAULT 0"), ("arrivato_il", "TEXT DEFAULT ''"),
+                      ("nota_arrivo", "TEXT DEFAULT ''")):  # arrivi segnati riga per riga dal magazzino
+        if col not in col_righe:
+            c.q(f"ALTER TABLE righe_ordine ADD COLUMN {col} {tipo}")
     col_ordini = {r["name"] for r in c.q("PRAGMA table_info(ordini)")}
     for col in ("arrivato_il", "nota_arrivo"):  # arrivo del materiale in sede (lo segna anche il magazzino)
         if col not in col_ordini:
@@ -352,11 +361,57 @@ def _ora() -> str:
 
 def _stmt_righe(ordine_id: int, righe: list[dict]) -> list:
     return [("INSERT INTO righe_ordine (ordine_id, sezione, categoria, famiglia, modello, codice, quantita, note,"
-             " gruppo) VALUES (?,?,?,?,?,?,?,?,?)",
+             " gruppo, qta_arrivata, arrivato_il, nota_arrivo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
              (ordine_id, r.get("sezione", "") or "", r.get("categoria", "") or "", r.get("famiglia", "") or "",
               r.get("modello", "") or "", r["codice"], int(r["quantita"]), r.get("note", "") or "",
-              r.get("gruppo", "") or r.get("sezione", "") or ""))
+              r.get("gruppo", "") or r.get("sezione", "") or "", int(r.get("qta_arrivata") or 0),
+              r.get("arrivato_il") or "", r.get("nota_arrivo") or ""))
             for r in righe]
+
+
+def _cod(c) -> str:
+    return "".join(str(c or "").split()).upper()
+
+
+def stato_da_righe(righe: list[dict]) -> str:
+    """Inviato / Ricevuto parziale / Ricevuto in base a quanto è arrivato."""
+    ordinati = sum(int(r.get("quantita") or 0) for r in righe)
+    arrivati = sum(min(int(r.get("qta_arrivata") or 0), int(r.get("quantita") or 0)) for r in righe)
+    if not arrivati:
+        return "Inviato"
+    return "Ricevuto" if arrivati >= ordinati else "Ricevuto parziale"
+
+
+def _data_arrivo(righe: list[dict]) -> str:
+    """Ultimo giorno di arrivo (gg/mm/aaaa) fra le righe."""
+    def chiave(d):
+        try:
+            return datetime.strptime(d, "%d/%m/%Y")
+        except (TypeError, ValueError):
+            return datetime.min
+    date = [r.get("arrivato_il") for r in righe if r.get("arrivato_il") and int(r.get("qta_arrivata") or 0) > 0]
+    return max(date, key=chiave) if date else ""
+
+
+def _riporta_arrivi(vecchie: list[dict], nuove: list[dict]) -> list[dict]:
+    """Un ordine modificato dopo l'invio non perde gli arrivi già segnati: li riporto per codice."""
+    resto: dict[str, list] = {}
+    for r in vecchie:
+        if int(r.get("qta_arrivata") or 0) > 0:
+            resto.setdefault(_cod(r["codice"]), []).append(
+                [int(r["qta_arrivata"]), r.get("arrivato_il") or "", r.get("nota_arrivo") or ""])
+    out = []
+    for r in nuove:
+        r = dict(r)
+        coda = resto.get(_cod(r["codice"]), [])
+        if coda and "qta_arrivata" not in r:
+            q = min(coda[0][0], int(r["quantita"]))
+            r["qta_arrivata"], r["arrivato_il"], r["nota_arrivo"] = q, coda[0][1], coda[0][2]
+            coda[0][0] -= q
+            if coda[0][0] <= 0:
+                coda.pop(0)
+        out.append(r)
+    return out
 
 
 def salva_ordine(c: Archivio, testata: dict, righe: list[dict], ordine_id: int | None = None) -> int:
@@ -369,8 +424,14 @@ def salva_ordine(c: Archivio, testata: dict, righe: list[dict], ordine_id: int |
         if righe:
             c.tx(_stmt_righe(ordine_id, righe))
         return ordine_id
-    c.tx([("UPDATE ordini SET commessa=?, impianto=?, richiedente=?, note=?, stato=?, modificato_il=? WHERE id=?",
-           t + (_ora(), ordine_id)),
+    vecchie = c.q("SELECT codice, quantita, qta_arrivata, arrivato_il, nota_arrivo FROM righe_ordine "
+                  "WHERE ordine_id=? ORDER BY id", (ordine_id,))
+    righe = _riporta_arrivi(vecchie, righe)
+    stato = t[4]
+    if stato in STATI_IN_ARRIVO:  # dopo l'invio lo stato lo decidono gli arrivi
+        stato = stato_da_righe(righe)
+    c.tx([("UPDATE ordini SET commessa=?, impianto=?, richiedente=?, note=?, stato=?, modificato_il=?, arrivato_il=? "
+           "WHERE id=?", t[:4] + (stato, _ora(), _data_arrivo(righe) if stato == "Ricevuto" else "", ordine_id)),
           ("DELETE FROM righe_ordine WHERE ordine_id=?", (ordine_id,))] + _stmt_righe(ordine_id, righe))
     return ordine_id
 
@@ -382,11 +443,12 @@ def trova_ordine(c: Archivio, commessa: str, note: str) -> int | None:
 
 def elenco_ordini(c: Archivio) -> pd.DataFrame:
     rows = c.q("""SELECT o.id, o.commessa, o.impianto, o.richiedente, o.stato, o.arrivato_il, o.creato_il,
-                         o.modificato_il, COUNT(r.id) AS articoli, COALESCE(SUM(r.quantita),0) AS pezzi
+                         o.modificato_il, COUNT(r.id) AS articoli, COALESCE(SUM(r.quantita),0) AS pezzi,
+                         COALESCE(SUM(MIN(COALESCE(r.qta_arrivata,0), r.quantita)),0) AS arrivati
                   FROM ordini o LEFT JOIN righe_ordine r ON r.ordine_id = o.id
                   GROUP BY o.id ORDER BY o.id DESC""")
     df = pd.DataFrame(rows, columns=["id", "commessa", "impianto", "richiedente", "stato", "arrivato_il",
-                                     "creato_il", "modificato_il", "articoli", "pezzi"])
+                                     "creato_il", "modificato_il", "articoli", "pezzi", "arrivati"])
     for col in ("commessa", "impianto", "richiedente", "stato", "arrivato_il"):
         df[col] = df[col].fillna("").astype(str)
     return df
@@ -394,8 +456,11 @@ def elenco_ordini(c: Archivio) -> pd.DataFrame:
 
 def leggi_ordine(c: Archivio, ordine_id: int) -> tuple[dict, list[dict]]:
     t = c.q("SELECT * FROM ordini WHERE id=?", (ordine_id,))
-    righe = c.q("SELECT sezione, categoria, famiglia, modello, codice, quantita, note, gruppo FROM righe_ordine"
-                " WHERE ordine_id=? ORDER BY id", (ordine_id,))
+    righe = c.q("SELECT id, sezione, categoria, famiglia, modello, codice, quantita, note, gruppo, qta_arrivata,"
+                " arrivato_il, nota_arrivo FROM righe_ordine WHERE ordine_id=? ORDER BY id", (ordine_id,))
+    for r in righe:
+        r["qta_arrivata"] = int(r.get("qta_arrivata") or 0)
+        r["arrivato_il"], r["nota_arrivo"] = r.get("arrivato_il") or "", r.get("nota_arrivo") or ""
     if not t:
         raise DBError(f"Ordine #{ordine_id} non trovato.")
     return t[0], righe
@@ -407,6 +472,10 @@ def cambia_stato(c: Archivio, ordine_id: int, stato: str, data: str = "", nota: 
     per «Ricevuto» e «Ricevuto parziale»; tornando a uno stato senza arrivo, la data si toglie."""
     if stato not in STATI:
         raise DBError(f"Stato «{stato}» non valido.")
+    if stato in STATI_IN_ARRIVO:  # «Inviato»: se qualcosa è già arrivato, lo stato giusto lo dicono le righe
+        righe = c.q("SELECT quantita, qta_arrivata, arrivato_il FROM righe_ordine WHERE ordine_id=?", (ordine_id,))
+        stato = stato_da_righe(righe)
+        data = _data_arrivo(righe) if stato == "Ricevuto" else ""
     u = utente or {}
     arrivo = stato in STATI_ARRIVO
     c.tx([("UPDATE ordini SET stato=?, modificato_il=?, arrivato_il=?, nota_arrivo=? WHERE id=?",
@@ -414,6 +483,45 @@ def cambia_stato(c: Archivio, ordine_id: int, stato: str, data: str = "", nota: 
           ("INSERT INTO storia_stati (ordine_id, stato, data, nota, utente, area, registrato_il) VALUES (?,?,?,?,?,?,?)",
            (ordine_id, stato, data if arrivo else "", nota, u.get("name") or u.get("username") or "",
             u.get("area") or "", _ora()))])
+
+
+def registra_arrivi(c: Archivio, ordine_id: int, arrivi: list[dict], utente: dict | None = None) -> str:
+    """Il magazzino segna, riga per riga, quanti pezzi sono arrivati, quando e una nota.
+    arrivi: [{"id": id riga, "qta_arrivata": n, "arrivato_il": "gg/mm/aaaa", "nota_arrivo": …}]. Lo stato
+    dell'ordine si ricalcola (Inviato / Ricevuto parziale / Ricevuto). Ritorna il nuovo stato."""
+    t = c.q("SELECT stato FROM ordini WHERE id=?", (ordine_id,))
+    if not t:
+        raise DBError(f"Ordine #{ordine_id} non trovato.")
+    if t[0]["stato"] not in STATI_IN_ARRIVO:
+        raise DBError(f"L'ordine è «{t[0]['stato']}»: gli arrivi si segnano solo sugli ordini inviati.")
+    righe = {int(r["id"]): r for r in c.q("SELECT id, codice, quantita, qta_arrivata, arrivato_il, nota_arrivo "
+                                          "FROM righe_ordine WHERE ordine_id=?", (ordine_id,))}
+    stmts, cambiate = [], []
+    for a in arrivi:
+        r = righe.get(int(a["id"]))
+        if not r:
+            continue
+        q = max(0, min(int(a.get("qta_arrivata") or 0), int(r["quantita"])))
+        data = (a.get("arrivato_il") or "") if q else ""
+        nota = (a.get("nota_arrivo") or "").strip()
+        if (q, data, nota) != (int(r.get("qta_arrivata") or 0), r.get("arrivato_il") or "", r.get("nota_arrivo") or ""):
+            stmts.append(("UPDATE righe_ordine SET qta_arrivata=?, arrivato_il=?, nota_arrivo=? WHERE id=?",
+                          (q, data, nota, r["id"])))
+            r.update(qta_arrivata=q, arrivato_il=data, nota_arrivo=nota)
+            cambiate.append(f"{r['codice']} {q}/{r['quantita']}")
+    if not stmts:
+        return t[0]["stato"]
+    tutte = list(righe.values())
+    stato = stato_da_righe(tutte)
+    data = _data_arrivo(tutte)
+    u = utente or {}
+    nota = f"{len(cambiate)} righe: " + ", ".join(cambiate[:8]) + (" …" if len(cambiate) > 8 else "")
+    stmts += [("UPDATE ordini SET stato=?, modificato_il=?, arrivato_il=? WHERE id=?",
+               (stato, _ora(), data if stato == "Ricevuto" else "", ordine_id)),
+              ("INSERT INTO storia_stati (ordine_id, stato, data, nota, utente, area, registrato_il) VALUES (?,?,?,?,?,?,?)",
+               (ordine_id, stato, data, nota, u.get("name") or u.get("username") or "", u.get("area") or "", _ora()))]
+    c.tx(stmts)
+    return stato
 
 
 def storia_stati(c: Archivio, ordine_id: int) -> list[dict]:

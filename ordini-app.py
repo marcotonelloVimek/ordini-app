@@ -197,6 +197,7 @@ controllo_accesso()
 UTENTE = st.session_state["utente"]
 RO = not A.puo_scrivere(UTENTE, AREE_SCRITTURA)
 MAG = RO and A.puo_scrivere(UTENTE, AREE_STATO)  # magazzino: niente ordini, ma può segnare gli arrivi
+PUO_ARRIVI = MAG or str((UTENTE or {}).get("role", "")).lower() == "admin"  # arrivi riga per riga
 try:
     C = get_db(_secret("turso", "url", "TURSO_DATABASE_URL"), _secret("turso", "token", "TURSO_AUTH_TOKEN"),
                os.environ.get("ORDINI_DB") or str(Path(__file__).with_name("dati") / "ordini.db"))
@@ -364,8 +365,14 @@ def pagina_ordine():
         ss.testata["impianto"] = c2.text_input("Impianto / cliente", ss.testata["impianto"], key="t_impianto",
                                                placeholder="es. Forno + spirale raffreddamento")
         ss.testata["richiedente"] = c3.text_input("Richiedente", ss.testata["richiedente"], key="t_richiedente")
-        stato_idx = db.STATI.index(ss.testata["stato"]) if ss.testata["stato"] in db.STATI else 0
-        ss.testata["stato"] = c4.selectbox("Stato", db.STATI, index=stato_idx, key="t_stato")
+        if ss.testata["stato"] in db.STATI_ARRIVO:  # dopo l'invio lo stato lo aggiornano gli arrivi del magazzino
+            c4.selectbox("Stato", [ss.testata["stato"]], disabled=True, key="t_stato_arrivo",
+                         help="Lo aggiorna il magazzino segnando gli arrivi riga per riga")
+        else:
+            stato_idx = db.STATI_ORDINE.index(ss.testata["stato"]) if ss.testata["stato"] in db.STATI_ORDINE else 0
+            ss.testata["stato"] = c4.selectbox("Stato", db.STATI_ORDINE, index=stato_idx, key="t_stato",
+                                               help="Dopo «Inviato» lo stato lo aggiorna il magazzino all'arrivo "
+                                                    "del materiale")
         ss.testata["note"] = st.text_input("Note", ss.testata["note"], key="t_note")
 
     sx, dx = st.columns([1.15, 1], gap="large")
@@ -970,9 +977,9 @@ def pagina_lista():
 def pagina_storico():
     st.title("Storico ordini")
     if MAG:
-        st.info("📦 **Magazzino**: puoi segnare quando il materiale di un ordine arriva in sede (tutto o in parte) e "
-                "aggiungere una nota, per esempio il numero del DDT o cosa manca. Gli ordini li fanno le aree "
-                + ", ".join(AREE_SCRITTURA) + ".")
+        st.info("📦 **Magazzino**: apri un ordine inviato e segna, riga per riga, quanti pezzi sono arrivati e quando "
+                "(con una nota, es. il DDT o cosa manca). Lo stato dell'ordine si aggiorna da solo. Gli ordini li fanno "
+                "le aree " + ", ".join(AREE_SCRITTURA) + ".")
     elenco = db.elenco_ordini(C)
     if elenco.empty:
         st.info("Nessun ordine salvato.")
@@ -993,14 +1000,14 @@ def pagina_storico():
     st.dataframe(
         vis, hide_index=True, use_container_width=True,
         column_config={"id": st.column_config.NumberColumn("#", width="small"),
-                       "arrivato_il": "Arrivato in sede", "creato_il": "Creato", "modificato_il": "Modificato"},
+                       "arrivato_il": "Arrivato tutto il", "creato_il": "Creato", "modificato_il": "Modificato",
+                       "arrivati": st.column_config.NumberColumn("Pezzi arrivati")},
     )
     if vis.empty:
         return
 
-    scelte = {f"#{r.id} · {r.commessa} · {r.impianto or ''} ({r.stato})": int(r.id) for r in vis.itertuples()}
-    sel = st.selectbox("Apri ordine", list(scelte))
-    oid = scelte[sel]
+    nomi = {int(r.id): f"#{r.id} · {r.commessa} · {r.impianto or ''} ({r.stato})" for r in vis.itertuples()}
+    oid = st.selectbox("Apri ordine", list(nomi), format_func=lambda i: nomi.get(i, f"#{i}"), key="storico_ordine")
     testata, righe = db.leggi_ordine(C, oid)
 
     with st.container(border=True):
@@ -1009,13 +1016,19 @@ def pagina_storico():
             + "".join(f"<span class='tag'>{html.escape(str(v or '—'))}</span>"
                       for v in (testata["stato"], testata["impianto"], testata["richiedente"],
                                 "creato " + testata["creato_il"])
-                      + ((f"arrivato in sede il {testata['arrivato_il']}",) if testata.get("arrivato_il") else ())),
+                      + ((f"arrivato tutto il {testata['arrivato_il']}",) if testata.get("arrivato_il") else ())),
             unsafe_allow_html=True,
         )
         if testata["note"]:
             st.caption(testata["note"])
-        st.dataframe(pd.DataFrame(righe)[["categoria", "modello", "codice", "quantita", "note"]],
-                     hide_index=True, use_container_width=True)
+        in_arrivo = testata["stato"] in db.STATI_IN_ARRIVO
+        if not (in_arrivo and PUO_ARRIVI):  # chi segna gli arrivi vede la tabella da compilare più sotto
+            vista = pd.DataFrame(righe)
+            colonne = ["categoria", "modello", "codice", "quantita", "note"] + (
+                ["qta_arrivata", "arrivato_il", "nota_arrivo"] if in_arrivo else [])
+            st.dataframe(vista[colonne], hide_index=True, use_container_width=True,
+                         column_config={"quantita": "Ordinati", "qta_arrivata": "Arrivati",
+                                        "arrivato_il": "Arrivato il", "nota_arrivo": "Nota arrivo"})
 
         a1, a2, a3, a4 = st.columns(4)
         a1.button("✏️ Modifica", use_container_width=True, on_click=apri_in_carrello, args=(testata, righe, oid),
@@ -1032,52 +1045,97 @@ def pagina_storico():
                 if ss.ordine_id == oid:
                     reset_ordine()
                 st.rerun()
-        _stato_e_arrivo(oid, testata)
+        _stato_e_arrivo(oid, testata, righe)
 
 
-def _stato_e_arrivo(oid: int, testata: dict):
-    """Stato dell'ordine e arrivo del materiale in sede. Gli acquisti (e chi fa ordini) cambiano qualsiasi stato;
-    il magazzino può solo segnare l'arrivo (Ricevuto / Ricevuto parziale) o correggerlo (di nuovo Inviato)."""
+def _stato_e_arrivo(oid: int, testata: dict, righe: list[dict]):
+    """Chi fa gli ordini sceglie Bozza / Inviato / Annullato. Dopo l'invio il magazzino segna gli arrivi riga per
+    riga e lo stato (Inviato → Ricevuto parziale → Ricevuto) si aggiorna da solo."""
     storia = db.storia_stati(C, oid)
+    in_arrivo = testata["stato"] in db.STATI_IN_ARRIVO
     with st.container(border=True):
         st.markdown("**🚚 Stato e arrivo del materiale**")
-        if testata.get("arrivato_il"):
-            st.caption(f"Arrivato in sede il **{testata['arrivato_il']}**"
-                       + (f" · {testata['nota_arrivo']}" if testata.get("nota_arrivo") else ""))
-        if RO and not MAG:
-            st.caption("👁️ Sola lettura.")
-        elif MAG and testata["stato"] not in db.STATI_MAGAZZINO:
-            st.caption(f"Ordine «{testata['stato']}»: il magazzino può segnare l'arrivo solo degli ordini già inviati "
-                       "dagli acquisti.")
-        else:
-            opzioni = db.STATI_MAGAZZINO if MAG else db.STATI
-            c1, c2, c3 = st.columns([1.2, 1, 2])
-            nuovo = c1.selectbox("Stato", opzioni, index=opzioni.index(testata["stato"])
-                                 if testata["stato"] in opzioni else 0, key=f"st_stato_{oid}")
-            data, nota = "", ""
-            if nuovo in db.STATI_ARRIVO:
-                try:
-                    prima = datetime.strptime(testata.get("arrivato_il") or "", "%d/%m/%Y").date()
-                except ValueError:
-                    prima = date.today()
-                giorno = c2.date_input("Arrivato in sede il", prima, max_value=date.today(), format="DD/MM/YYYY",
-                                       key=f"st_data_{oid}")
-                data = giorno.strftime("%d/%m/%Y")
-                nota = c3.text_input("Nota", testata.get("nota_arrivo") or "", key=f"st_nota_{oid}",
-                                     placeholder="es. DDT 1234 · manca 1 scheda DI16")
-            else:
-                nota = c3.text_input("Nota", "", key=f"st_nota_{oid}_{nuovo}", placeholder="facoltativa")
-            cambia = nuovo != testata["stato"] or (nuovo in db.STATI_ARRIVO and (
-                data != (testata.get("arrivato_il") or "") or nota != (testata.get("nota_arrivo") or "")))
-            if st.button("✔️ Registra", type="primary", disabled=not cambia, key=f"st_ok_{oid}"):
-                db.cambia_stato(C_STATO, oid, nuovo, data, nota.strip(), UTENTE)
-                st.toast(f"Ordine #{oid}: {nuovo}" + (f" il {data}" if data else ""), icon="✔️")
+        ordinati = sum(int(r["quantita"] or 0) for r in righe)
+        arrivati = sum(min(r["qta_arrivata"], int(r["quantita"] or 0)) for r in righe)
+        if in_arrivo:
+            st.progress(arrivati / ordinati if ordinati else 0,
+                        text=f"Arrivati {arrivati} pezzi su {ordinati}"
+                             + (f" · tutto in sede il {testata['arrivato_il']}" if testata.get("arrivato_il") else ""))
+
+        # --- stato scelto da chi fa gli ordini
+        if not RO:
+            opz = db.STATI_ORDINE
+            attuale = "Inviato" if in_arrivo else testata["stato"]
+            c1, c2 = st.columns([1.2, 3])
+            nuovo = c1.selectbox("Stato dell'ordine", opz, index=opz.index(attuale) if attuale in opz else 0,
+                                 key=f"st_stato_{oid}", help="Dopo «Inviato» lo stato lo aggiorna il magazzino "
+                                 "all'arrivo del materiale")
+            c2.caption("Segna **Inviato** quando l'ordine parte. Gli arrivi li segna poi il magazzino riga per riga: "
+                       "lo stato diventa da solo *Ricevuto parziale* e *Ricevuto*.")
+            if nuovo != attuale and st.button("✔️ Cambia stato", type="primary", key=f"st_ok_{oid}"):
+                db.cambia_stato(C, oid, nuovo, utente=UTENTE)
+                st.toast(f"Ordine #{oid}: {nuovo}", icon="✔️")
                 st.rerun()
+
+        # --- arrivi riga per riga (magazzino)
+        if PUO_ARRIVI and not in_arrivo:
+            st.caption(f"Ordine «{testata['stato']}»: gli arrivi si segnano quando l'ordine è stato inviato.")
+        elif PUO_ARRIVI:
+            st.markdown("**Cosa è arrivato**")
+            st.caption("Per ogni riga scrivi quanti pezzi sono arrivati e il giorno. Se manca qualcosa lascia meno pezzi "
+                       "e scrivilo nella nota (es. DDT, «in arrivo la settimana prossima»).")
+            oggi = date.today()
+
+            def _d(s):
+                try:
+                    return datetime.strptime(s, "%d/%m/%Y").date()
+                except (TypeError, ValueError):
+                    return None
+            df = pd.DataFrame([{"id": r["id"], "Modello": r["modello"], "Codice": r["codice"],
+                                "Ordinati": int(r["quantita"] or 0), "Arrivati": r["qta_arrivata"],
+                                "Arrivato il": _d(r["arrivato_il"]), "Nota": r["nota_arrivo"]} for r in righe])
+            ver = ss.get(f"ver_arr_{oid}", 0)
+            ed = st.data_editor(
+                df, key=f"arrivi_{oid}_{ver}", hide_index=True, use_container_width=True, num_rows="fixed",
+                disabled=["Modello", "Codice", "Ordinati"],
+                column_config={"id": None, "Modello": st.column_config.TextColumn("Modello", width="large"),
+                               "Ordinati": st.column_config.NumberColumn("Ordinati", width="small"),
+                               "Arrivati": st.column_config.NumberColumn("Arrivati", min_value=0, step=1, width="small"),
+                               "Arrivato il": st.column_config.DateColumn("Arrivato il", format="DD/MM/YYYY",
+                                                                          max_value=oggi),
+                               "Nota": st.column_config.TextColumn("Nota", width="medium")})
+
+            def _arrivi(tab, tutto=False):
+                out = []
+                for r in tab.to_dict("records"):
+                    q = int(r["Ordinati"]) if tutto else int(r.get("Arrivati") or 0)
+                    if q > int(r["Ordinati"]):
+                        st.warning(f"{r['Codice']}: arrivati {q} ma ordinati {r['Ordinati']}, segno {r['Ordinati']}.")
+                        q = int(r["Ordinati"])
+                    g = r.get("Arrivato il")
+                    g = g if isinstance(g, date) else _d(str(g or "")) if g and not pd.isna(g) else None
+                    if q and not g:
+                        g = oggi
+                    out.append({"id": int(r["id"]), "qta_arrivata": q, "arrivato_il": g.strftime("%d/%m/%Y") if q and g else "",
+                                "nota_arrivo": "" if r.get("Nota") is None or pd.isna(r.get("Nota")) else str(r["Nota"])})
+                return out
+            b1, b2, _ = st.columns([1.2, 1.4, 2])
+            salva = b1.button("💾 Salva arrivi", type="primary", key=f"arr_salva_{oid}", use_container_width=True)
+            tutto = b2.button("✅ Arrivato tutto oggi", key=f"arr_tutto_{oid}", use_container_width=True,
+                              disabled=arrivati >= ordinati, help="Segna come arrivati tutti i pezzi che mancano")
+            if salva or tutto:
+                stato = db.registra_arrivi(C_STATO, oid, _arrivi(ed, tutto), UTENTE)
+                ss[f"ver_arr_{oid}"] = ver + 1
+                st.toast(f"Ordine #{oid}: {stato}", icon="📦")
+                st.rerun()
+        elif in_arrivo and not RO:
+            st.caption("📦 Gli arrivi li segna il magazzino.")
+
         if storia:
             with st.expander(f"Storia dello stato ({len(storia)})"):
                 st.dataframe(pd.DataFrame([{
                     "Registrato il": r["registrato_il"], "Stato": r["stato"], "Arrivato il": r["data"],
-                    "Nota": r["nota"], "Chi": r["utente"] + (f" ({r['area']})" if r.get("area") else "")}
+                    "Dettaglio": r["nota"], "Chi": r["utente"] + (f" ({r['area']})" if r.get("area") else "")}
                     for r in storia]), hide_index=True, use_container_width=True)
 
 
