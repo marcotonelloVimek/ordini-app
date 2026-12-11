@@ -35,6 +35,9 @@ Senza Secrets l'app parte senza login e salva in `dati/ordini.db`.
   colonne da cambiare). Gli altri lo consultano.
 - **Ordini per l'azienda**: nella commessa si sceglie «🏢 Azienda (senza commessa)»; il carrello propone gli articoli
   per l'azienda e lo storico li filtra a parte. L'Excel dell'ordine riporta fornitore, prezzo e importo.
+- **Scheda di collaudo**: caricando la lista utenze, Ordini salva anche i dati tecnici (PLC/HMI, driver con IP,
+  schede I/O, lista I/O, emergenze, tensione di rete) nella tabella `dati_tecnici`. L'app **Collaudi** li legge
+  (token di sola lettura di questo database, sezione `[ordini]` nei suoi Secrets) e crea la scheda già compilata.
 - **Cavi dei brushless**: si prendono i codici scritti nella colonna «Cavo» della lista utenze; se c'è solo la
   lunghezza, il cavo si sceglie per lunghezza (il più corto che basta) e della stessa serie dell'azionamento
   (S200 o S120). Nel catalogo la lunghezza dei cavi va nella taglia con unità «m» (colonna «Lunghezza (m)» del

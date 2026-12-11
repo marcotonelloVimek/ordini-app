@@ -5,6 +5,7 @@ Avvio:  streamlit run ordini-app.py
 from __future__ import annotations
 
 import html
+import json
 from datetime import date, datetime
 import os
 import re
@@ -16,6 +17,7 @@ import streamlit as st
 import accesso as A
 import db
 import distinta
+import dati_tecnici
 import documenti
 import lista_utenze as LU
 import composizioni
@@ -913,6 +915,19 @@ def pagina_lista():
             testata["stato"] = db.leggi_ordine(C, ss.lu_ordine_id)[0]["stato"]
         ss.lu_ordine_id = db.salva_ordine(C, testata, righe_ord, ss.lu_ordine_id)
         ss.lu_salvato = firma
+    if righe_ord and not RO and ss.get("lu_ordine_id"):  # dati tecnici per la scheda di collaudo (app Collaudi)
+        orig = {k: {u.get("codice"): u for u in v} for k, v in lu.utenze.items()}  # campi non mostrati nell'editor
+        completi = {k: [{**orig.get(k, {}).get(u.get("codice"), {}), **u} for u in v] for k, v in utenze.items()}
+        dati = dati_tecnici.prepara(testata, righe_ord, info, completi, ss.get("lu_macchine", []),
+                                    db.leggi_impostazioni(C, distinta.DEFAULT), ss.get("lu_file", ""))
+        firma_dt = (ss.lu_ordine_id, json.dumps({k: v for k, v in dati.items() if k != "creato_il"},
+                                                sort_keys=True, default=str))
+        if ss.get("lu_dt_salvati") != firma_dt:
+            try:
+                db.salva_dati_tecnici(C, ss.lu_ordine_id, dati)
+                ss.lu_dt_salvati = firma_dt
+            except DBError as e:
+                st.warning(f"Ordine salvato, ma non i dati per la scheda di collaudo: {e}")
 
     # ------------------------------------------------- esito in alto
     with esito:

@@ -64,6 +64,11 @@ SCHEMA = [
         ordine_id INTEGER NOT NULL, stato TEXT NOT NULL, data TEXT DEFAULT '', nota TEXT DEFAULT '',
         utente TEXT DEFAULT '', area TEXT DEFAULT '', registrato_il TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS ix_storia_stati ON storia_stati(ordine_id)",
+    # dati tecnici calcolati dalla lista utenze (I/O, driver, schede, PLC/HMI): li legge l'app Collaudi
+    """CREATE TABLE IF NOT EXISTS dati_tecnici (
+        ordine_id INTEGER PRIMARY KEY, commessa TEXT NOT NULL, impianto TEXT DEFAULT '', macchine TEXT DEFAULT '',
+        lista TEXT DEFAULT '', dati_json TEXT NOT NULL, aggiornato_il TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS ix_dati_tecnici ON dati_tecnici(commessa)",
 ]
 # Stati scelti da chi fa gli ordini. Dopo «Inviato» lo stato lo decidono gli arrivi che il magazzino segna
 # riga per riga: niente arrivato = Inviato, qualcosa = Ricevuto parziale, tutto = Ricevuto.
@@ -83,6 +88,7 @@ COLONNE = {
     "righe_ordine": ["id", "ordine_id", "sezione", "categoria", "famiglia", "modello", "codice", "quantita", "note",
                      "gruppo", "qta_arrivata", "arrivato_il", "nota_arrivo"],
     "storia_stati": ["id", "ordine_id", "stato", "data", "nota", "utente", "area", "registrato_il"],
+    "dati_tecnici": ["ordine_id", "commessa", "impianto", "macchine", "lista", "dati_json", "aggiornato_il"],
 }
 
 
@@ -126,7 +132,7 @@ def apri_archivio(path=None, turso_url: str | None = None, turso_token: str | No
 
 # Da aumentare a ogni modifica dello schema: l'app rifà l'aggiornamento dell'archivio anche se il collegamento
 # era già aperto (Streamlit Cloud tiene in memoria quello della versione precedente).
-VERSIONE_SCHEMA = 6
+VERSIONE_SCHEMA = 7
 
 
 def init_db(c: Archivio) -> None:
@@ -734,6 +740,14 @@ def registra_arrivi(c: Archivio, ordine_id: int, arrivi: list[dict], utente: dic
     return stato
 
 
+def salva_dati_tecnici(c: Archivio, ordine_id: int, dati: dict) -> None:
+    """Dati tecnici della lista utenze di un ordine (per la scheda di collaudo in Collaudi)."""
+    c.tx([("INSERT OR REPLACE INTO dati_tecnici (ordine_id, commessa, impianto, macchine, lista, dati_json, "
+           "aggiornato_il) VALUES (?,?,?,?,?,?,?)",
+           (ordine_id, dati.get("commessa", ""), dati.get("impianto", ""), ", ".join(dati.get("macchine") or []),
+            dati.get("lista", ""), json.dumps(dati, ensure_ascii=False, default=str), _ora()))])
+
+
 def storia_stati(c: Archivio, ordine_id: int) -> list[dict]:
     return c.q("SELECT stato, data, nota, utente, area, registrato_il FROM storia_stati WHERE ordine_id=? "
                "ORDER BY id DESC", (ordine_id,))
@@ -742,6 +756,7 @@ def storia_stati(c: Archivio, ordine_id: int) -> list[dict]:
 def elimina_ordine(c: Archivio, ordine_id: int) -> None:
     c.tx([("DELETE FROM righe_ordine WHERE ordine_id=?", (ordine_id,)), ("DELETE FROM storia_stati WHERE ordine_id=?",
                                                                           (ordine_id,)),
+          ("DELETE FROM dati_tecnici WHERE ordine_id=?", (ordine_id,)),
           ("DELETE FROM ordini WHERE id=?", (ordine_id,))])
 
 
@@ -793,9 +808,9 @@ def ripristina(c: Archivio, data: bytes, svuota: bool = False) -> dict:
             pass
     if not dati["ordini"][1] and not dati["articoli"][1]:
         raise DBError("Il backup non contiene né ordini né articoli.")
-    stmts = [(f"DELETE FROM {t}", ()) for t in ("storia_stati", "righe_ordine", "ordini", "articoli",
+    stmts = [(f"DELETE FROM {t}", ()) for t in ("dati_tecnici", "storia_stati", "righe_ordine", "ordini", "articoli",
                                                "impostazioni")] if svuota else []
-    for t in ("articoli", "impostazioni", "ordini", "righe_ordine", "storia_stati"):
+    for t in ("articoli", "impostazioni", "ordini", "righe_ordine", "storia_stati", "dati_tecnici"):
         use, rows = dati[t]
         if use:
             sql = f"INSERT OR REPLACE INTO {t}({','.join(use)}) VALUES({','.join('?' * len(use))})"
