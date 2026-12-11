@@ -26,6 +26,15 @@ Senza Secrets l'app parte senza login e salva in `dati/ordini.db`.
   nello *Storico ordini* segna, **riga per riga**, quanti pezzi sono arrivati in sede, il giorno e una nota; lo
   stato diventa da solo *Ricevuto parziale* o *Ricevuto*. Ogni registrazione resta nella storia dell'ordine con chi
   l'ha fatta (aree del magazzino: `[permessi] aree_stato`). Gli altri consultano.
+- **Catalogo** diviso in **Elettrico / Meccanico / Software** → gruppo → tipo di componente. Lo gestisce
+  l'**ufficio Acquisti** (e l'admin; si cambia con `[permessi] aree_catalogo`): crea articoli (anche con la maschera
+  «➕ Nuovo articolo»), aggiunge gruppi e tipi nuovi, tiene produttore, fornitore, codice fornitore, UM, prezzo,
+  tempi di consegna, stato (Attivo / In esaurimento / Fuori produzione) con l'articolo sostitutivo e se l'articolo
+  serve per le commesse, per l'azienda o per entrambe. Ogni modifica registra chi e quando. Gli articoli fuori
+  produzione non si possono più ordinare. Si esporta in Excel e si reimporta per aggiornare (basta Codice + le
+  colonne da cambiare). Gli altri lo consultano.
+- **Ordini per l'azienda**: nella commessa si sceglie «🏢 Azienda (senza commessa)»; il carrello propone gli articoli
+  per l'azienda e lo storico li filtra a parte. L'Excel dell'ordine riporta fornitore, prezzo e importo.
 - **Cavi dei brushless**: si prendono i codici scritti nella colonna «Cavo» della lista utenze; se c'è solo la
   lunghezza, il cavo si sceglie per lunghezza (il più corto che basta) e della stessa serie dell'azionamento
   (S200 o S120). Nel catalogo la lunghezza dei cavi va nella taglia con unità «m» (colonna «Lunghezza (m)» del

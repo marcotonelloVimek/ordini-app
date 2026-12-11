@@ -1,7 +1,9 @@
-"""Struttura del catalogo: gruppi (Inverter, Azionamenti, …, Quadro elettrico) e tipi di componente.
+"""Struttura del catalogo: macro sezione (Elettrico, Meccanico, Software) → gruppo → tipo di componente.
 
-Ogni articolo del catalogo appartiene a un gruppo e a un tipo di componente. Gli articoli già presenti
-vengono assegnati in automatico (classifica); quelli nuovi si assegnano dal Catalogo.
+Ogni articolo del catalogo appartiene a un gruppo e a un tipo di componente; il gruppo dice la macro sezione.
+Gli articoli già presenti vengono assegnati in automatico (classifica); quelli nuovi si assegnano dal Catalogo.
+L'ufficio acquisti può aggiungere gruppi e tipi nuovi dall'app (salvati nelle impostazioni: imposta_extra).
+Ogni articolo dice anche se serve per le commesse, per l'azienda o per entrambe (destinazione).
 """
 from __future__ import annotations
 
@@ -23,8 +25,73 @@ GRUPPI: dict[str, list[str]] = {
                          "Alimentatori 24V", "Trasformatori", "Fusibili e portafusibili", "Morsetti",
                          "Pulsanti e segnalatori", "Ventilazione e condizionamento", "Canaline e cablaggio",
                          "Prese e illuminazione quadro"],
+    "Componenti in campo": ["Sensori", "Finecorsa", "Encoder", "Pulsantiere di campo", "Cavi di campo"],
     "Altro": ["Altro"],
+    # --- Meccanico
+    "Carpenteria e profilati": ["Lamiere", "Profilati e tubolari", "Particolari a disegno",
+                                "Trattamenti e verniciatura"],
+    "Trasmissione": ["Riduttori", "Catene", "Pignoni e corone", "Cinghie e pulegge", "Giunti",
+                     "Cuscinetti e supporti", "Alberi e perni"],
+    "Nastri e tappeti": ["Tappeti e reti", "Rulli", "Guide e pattini", "Tendinastri"],
+    "Pneumatica": ["Cilindri", "Elettrovalvole", "Gruppi trattamento aria", "Raccordi e tubi"],
+    "Viteria e minuteria": ["Viti", "Dadi e rondelle", "Rivetti e inserti", "Minuteria"],
+    "Attrezzatura e utensili": ["Utensili", "Attrezzature", "DPI"],
+    "Consumabili": ["Lubrificanti", "Materiale di consumo"],
+    "Altro meccanico": ["Altro"],
+    # --- Software
+    "Licenze automazione": ["TIA Portal / STEP 7", "WinCC / HMI", "Licenze runtime", "Safety", "Altre licenze"],
+    "Teleassistenza": ["Router", "Abbonamenti"],
+    "Software d'ufficio": ["CAD", "Office e posta", "Gestionali", "Altro software"],
 }
+MACRO = ["Elettrico", "Meccanico", "Software"]
+GRUPPI_MACRO: dict[str, list[str]] = {
+    "Elettrico": ["Inverter", "Azionamenti brushless", "PLC", "Schede I/O", "Pannello operatore", "Rete",
+                  "Quadro elettrico", "Componenti in campo", "Altro"],
+    "Meccanico": ["Carpenteria e profilati", "Trasmissione", "Nastri e tappeti", "Pneumatica", "Viteria e minuteria",
+                  "Attrezzatura e utensili", "Consumabili", "Altro meccanico"],
+    "Software": ["Licenze automazione", "Teleassistenza", "Software d'ufficio"],
+}
+ICONE_MACRO = {"Elettrico": "⚡", "Meccanico": "🔩", "Software": "💾"}
+DESTINAZIONI = ["Commesse", "Azienda", "Commesse e azienda"]
+# di norma per l'azienda (il resto per le commesse); ogni articolo può comunque cambiare
+_PER_AZIENDA = {"Attrezzatura e utensili", "Consumabili", "Software d'ufficio"}
+STATI_ARTICOLO = ["Attivo", "In esaurimento", "Fuori produzione"]
+UM = ["pz", "m", "kg", "l", "conf", "kit", "licenza", "anno"]
+
+# gruppi e tipi aggiunti dall'ufficio acquisti: {macro: {gruppo: [tipi]}} (dalle impostazioni)
+_EXTRA: dict[str, dict[str, list[str]]] = {}
+
+
+def imposta_extra(extra: dict | None) -> None:
+    """Gruppi/tipi aggiunti dall'app: li unisco a quelli standard (da chiamare a ogni esecuzione)."""
+    _EXTRA.clear()
+    for m, gruppi in (extra or {}).items():
+        if m in MACRO and isinstance(gruppi, dict):
+            _EXTRA[m] = {str(g): [str(c) for c in (cs or [])] for g, cs in gruppi.items() if str(g).strip()}
+
+
+def gruppi_di(macro: str) -> list[str]:
+    base = list(GRUPPI_MACRO.get(macro, []))
+    return base + [g for g in _EXTRA.get(macro, {}) if g not in base]
+
+
+def tutti_i_gruppi() -> list[str]:
+    return [g for m in MACRO for g in gruppi_di(m)]
+
+
+def macro_di(gruppo: str) -> str:
+    for m in MACRO:
+        if gruppo in GRUPPI_MACRO[m] or gruppo in _EXTRA.get(m, {}):
+            return m
+    return "Elettrico"
+
+
+def destinazione_di(gruppo: str) -> str:
+    return "Azienda" if gruppo in _PER_AZIENDA else "Commesse"
+
+
+def icona(gruppo: str) -> str:
+    return ICONE.get(gruppo) or ICONE_MACRO.get(macro_di(gruppo), "📦")
 # Famiglie già previste anche se nel catalogo non ci sono ancora articoli (si possono scegliere nelle regole
 # delle composizioni e usare nel catalogo / nel modello Excel). Il nome deve essere scritto uguale negli articoli.
 FAMIGLIE_PREVISTE: dict[tuple[str, str], list[str]] = {
@@ -48,7 +115,10 @@ def famiglie_previste(gruppo: str, componente: str | None = None) -> list[str]:
 
 
 ICONE = {"Inverter": "⚡", "Azionamenti brushless": "⚙️", "PLC": "🧠", "Schede I/O": "🔌",
-         "Pannello operatore": "🖥️", "Rete": "🌐", "Quadro elettrico": "🗄️", "Altro": "📦"}
+         "Pannello operatore": "🖥️", "Rete": "🌐", "Quadro elettrico": "🗄️", "Componenti in campo": "📡",
+         "Altro": "📦", "Carpenteria e profilati": "🏗️", "Trasmissione": "⛓️", "Nastri e tappeti": "🛤️",
+         "Pneumatica": "💨", "Viteria e minuteria": "🔩", "Attrezzatura e utensili": "🧰", "Consumabili": "🧴",
+         "Altro meccanico": "📦", "Licenze automazione": "🔑", "Teleassistenza": "📶", "Software d'ufficio": "💻"}
 
 
 def _ha(testo: str, *parole: str) -> bool:
@@ -159,4 +229,6 @@ def classifica(sezione: str, categoria: str, famiglia: str, modello: str) -> tup
 def componenti_di(gruppo: str, extra: list[str] | None = None) -> list[str]:
     """Tipi di componente di un gruppo (quelli standard più quelli nuovi trovati nel catalogo)."""
     base = list(GRUPPI.get(gruppo, []))
+    for m in MACRO:
+        base += [c for c in _EXTRA.get(m, {}).get(gruppo, []) if c not in base]
     return base + [c for c in (extra or []) if c and c not in base]
