@@ -5,17 +5,21 @@ Avvio:  streamlit run ordini-app.py
 from __future__ import annotations
 
 import html
+import os
+import re
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+import accesso as A
 import db
 import distinta
 import documenti
 import lista_utenze as LU
 import stile as S
 import taglie
+from archivio import DBError
 
 st.set_page_config(page_title="Ordini Materiale - Vimek", page_icon="📦", layout="wide",
                    initial_sidebar_state="expanded")
@@ -24,6 +28,24 @@ st.markdown("""<style>
   /* Aggiunte per Ordini Materiale (stessa palette di Timbra e Collaudi) */
   .tag {display:inline-block; padding:4px 10px; border-radius:999px; background:#eef3f8; color:#052341;
         font-weight:600; font-size:14px; margin-right:6px;}
+
+  /* Schede dei numeri (metriche): sfondo bianco, quindi testo sempre blu scuro,
+     anche se il browser o Streamlit sono in tema scuro. */
+  div[data-testid="stMetric"], div[data-testid="stMetric"] * {color: #052341 !important;}
+  div[data-testid="stMetric"] [data-testid="stMetricLabel"] * {color: #5a6b7d !important;}
+  div[data-testid="stMetricDelta"] {background: #eef3f8 !important; border-radius: 999px; padding: 0 8px;}
+  div[data-testid="stMetricDelta"] svg {display: none;}
+
+  /* Nel menu blu la scheda del carrello è trasparente con testo chiaro (non bianca su bianco). */
+  section[data-testid="stSidebar"] div[data-testid="stMetric"] {
+      background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.25) !important;
+      box-shadow: none !important;}
+  section[data-testid="stSidebar"] div[data-testid="stMetric"] * {color: #ffffff !important;}
+  section[data-testid="stSidebar"] div[data-testid="stMetric"] [data-testid="stMetricLabel"] * {color: #8fa8c8 !important;}
+  section[data-testid="stSidebar"] div[data-testid="stMetricDelta"] {background: rgba(255,255,255,.15) !important;}
+
+  /* Riquadri informativi nel menu blu: leggibili */
+  section[data-testid="stSidebar"] div[data-testid="stAlert"] {background: rgba(255,255,255,.12) !important;}
 </style>""", unsafe_allow_html=True)
 
 
@@ -37,20 +59,194 @@ def targa(campi: list[tuple[str, object]], grande: int = 0):
     st.markdown(f'<div class="plate">{"".join(parti)}</div>', unsafe_allow_html=True)
 
 
-# ------------------------------------------------------------------ stato
-@st.cache_resource
-def get_conn():
-    c = db.conn()
-    db.init_db(c)
-    return c
+# =================================================================== infrastruttura (come Collaudi)
+def _secret(sezione: str, chiave: str, env: str) -> str:
+    """Legge un valore da .streamlit/secrets.toml (o dai Secrets di Streamlit Cloud), poi dalle variabili d'ambiente."""
+    try:
+        v = st.secrets[sezione][chiave]
+        if v:
+            return str(v)
+    except Exception:  # noqa: BLE001 - nessun file secrets o chiave mancante
+        pass
+    return os.environ.get(env, "")
 
 
-C = get_conn()
-db.init_db(C)  # anche dopo un aggiornamento dei file con l'app aperta (la connessione resta in cache)
+@st.cache_resource(show_spinner="Collegamento all'archivio…")
+def get_db(url: str, token: str, path: str) -> db.Archivio:
+    return db.apri_archivio(path, url or None, token or None)
+
+
+@st.cache_resource(show_spinner=False)
+def get_timbra(url: str, token: str):
+    return A.Timbra(url, token) if url and token else None
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def commesse_timbra(url: str, token: str) -> list[dict]:
+    t = get_timbra(url, token)
+    return t.commesse() if t else []
+
+
+TIMBRA_DB = (_secret("timbra", "url", "TIMBRA_DATABASE_URL"), _secret("timbra", "token", "TIMBRA_AUTH_TOKEN"))
+TIMBRA_APP = _secret("timbra", "app_url", "TIMBRA_APP_URL")
+CHIAVE = _secret("collegamento", "chiave", "COLLEGAMENTO_CHIAVE")
+AREE_SCRITTURA = [a.strip() for a in _secret("permessi", "aree_scrittura", "ORDINI_AREE_SCRITTURA").split(",")
+                  if a.strip()] or A.AREE_SCRITTURA_DEFAULT
+
+
+def _form_login(titolo_campo_utente: bool):
+    _, col_login, _ = st.columns([1, 1.1, 1])
+    with col_login:
+        S.logo_header(centrato=True)
+        with st.container(border=True):
+            st.subheader("🔐 Accedi a Ordini materiale")
+            if st.session_state.pop("_sso_ko", False):
+                st.warning("Il collegamento da Timbra è scaduto o non valido: accedi con le tue credenziali.")
+            with st.form("login", border=False):
+                u = st.text_input("Nome utente", placeholder="lo stesso di Timbra") if titolo_campo_utente else ""
+                p = st.text_input("Password", type="password")
+                ok = st.form_submit_button("Accedi", use_container_width=True)
+            if titolo_campo_utente:
+                st.caption("Usa le stesse credenziali di Timbra.")
+    return ok, u, p
+
+
+def controllo_accesso():
+    """Login con gli utenti di Timbra (o accesso diretto da Timbra con collegamento firmato).
+    Senza database di Timbra configurato: password unica facoltativa, come in Collaudi."""
+    import hmac
+    sst = st.session_state
+    try:
+        timbra = get_timbra(*TIMBRA_DB)
+        tok = st.query_params.get("sso")
+        if tok:
+            del st.query_params["sso"]
+            un = A.verifica_accesso(CHIAVE, tok) if (timbra and CHIAVE) else None
+            u = timbra.utente(un) if un else None
+            if u:
+                sst["utente"] = A.utente_pubblico(u)
+            elif not sst.get("utente"):
+                sst["_sso_ko"] = True
+        if sst.get("utente"):
+            return
+        if timbra:
+            ok, un, pw = _form_login(True)
+            if ok:
+                u = timbra.login(un, pw)
+                if u:
+                    sst["utente"] = A.utente_pubblico(u)
+                    st.rerun()
+                st.error("Nome utente o password errati.")
+            st.stop()
+    except DBError as e:
+        st.error(f"Non riesco a leggere gli utenti di Timbra. {e}")
+        st.stop()
+    pw_unica = _secret("accesso", "password", "ORDINI_PASSWORD")
+    if not pw_unica:
+        sst["utente"] = {"username": "", "name": "", "role": "admin", "area": ""}
+        return
+    ok, _, x = _form_login(False)
+    if ok:
+        if hmac.compare_digest(x.encode(), pw_unica.encode()):
+            sst["utente"] = {"username": "", "name": "", "role": "admin", "area": ""}
+            st.rerun()
+        st.error("Password non corretta.")
+    st.stop()
+
+
+def esci():
+    for k in ("utente", "_auth_ok"):
+        st.session_state.pop(k, None)
+
+
+def link_timbra() -> str:
+    return TIMBRA_APP.rstrip("/") if TIMBRA_APP else ""
+
+
+class _SolaLettura:
+    """Archivio in sola lettura per chi non può modificare: ogni scrittura viene rifiutata."""
+
+    def __init__(self, a):
+        self._a = a
+
+    def tx(self, *_a, **_k):
+        raise DBError("Hai accesso in sola lettura: ordini e catalogo li modificano le aree "
+                      + ", ".join(AREE_SCRITTURA) + ".")
+
+    def __getattr__(self, k):
+        return getattr(self._a, k)
+
+
+controllo_accesso()
+UTENTE = st.session_state["utente"]
+RO = not A.puo_scrivere(UTENTE, AREE_SCRITTURA)
+try:
+    C = get_db(_secret("turso", "url", "TURSO_DATABASE_URL"), _secret("turso", "token", "TURSO_AUTH_TOKEN"),
+               os.environ.get("ORDINI_DB") or str(Path(__file__).with_name("dati") / "ordini.db"))
+except DBError as e:
+    st.error(f"Non riesco ad aprire l'archivio. {e}")
+    st.stop()
+if RO:
+    C = _SolaLettura(C)
+
+
+# ------------------------------------------------------------------ commesse di Timbra
+def _cifre(s) -> str:
+    """'Comm 079626' -> '79626': per riconoscere la stessa commessa scritta in modi diversi."""
+    d = re.sub(r"\D", "", str(s or ""))
+    return d.lstrip("0") or d
+
+
+def elenco_commesse() -> list[dict]:
+    try:
+        return commesse_timbra(*TIMBRA_DB)
+    except DBError as e:
+        st.warning(f"Non riesco a leggere le commesse di Timbra: {e}")
+        return []
+
+
+def trova_commessa(testo: str) -> dict | None:
+    """La commessa di Timbra che corrisponde al numero scritto nella lista utenze (o nel link da Timbra)."""
+    if not testo:
+        return None
+    t = " ".join(str(testo).lower().split())
+    cif = _cifre(testo)
+    for c in elenco_commesse():
+        if " ".join(c["nome"].lower().split()) == t:
+            return c
+    if len(cif) >= 3:
+        for c in elenco_commesse():
+            if _cifre(c["nome"]) == cif:
+                return c
+    return None
+
+
+def scegli_commessa(label: str, attuale: str, cliente: str, key: str) -> tuple[str, str]:
+    """Commessa scelta dall'elenco di Timbra (o scritta a mano se non c'è). Ritorna (commessa, cliente)."""
+    ct = elenco_commesse()
+    if not ct:
+        return st.text_input(label, attuale, key=key + "_txt"), cliente
+    opz = [None] + list(range(len(ct)))
+    trovata = trova_commessa(attuale)
+    idx = next((i + 1 for i, x in enumerate(ct) if trovata and x["nome"] == trovata["nome"]), 0)
+    k = st.selectbox(label, opz, index=idx, key=key,
+                     format_func=lambda i: "Altra commessa (scrivila a mano)" if i is None else
+                     " · ".join(x for x in [ct[i]["nome"], ct[i]["cliente"], ct[i]["tipologia"]] if x))
+    if k is None:
+        return st.text_input("Commessa (a mano)", attuale if not trovata else "", key=key + "_txt"), cliente
+    return ct[k]["nome"], ct[k]["cliente"] or cliente
+
+
 ss = st.session_state
 ss.setdefault("carrello", {})        # codice -> riga
 ss.setdefault("ordine_id", None)     # None = nuovo ordine, altrimenti in modifica
-ss.setdefault("testata", {"commessa": "", "impianto": "", "richiedente": "", "note": "", "stato": "Bozza"})
+ss.setdefault("testata", {"commessa": "", "impianto": "", "richiedente": UTENTE.get("name", ""), "note": "",
+                         "stato": "Bozza"})
+if st.query_params.get("commessa") and not ss.get("_commessa_da_link"):  # aperto da Timbra su una commessa
+    ss["_commessa_da_link"] = st.query_params.get("commessa")
+    _c = trova_commessa(ss["_commessa_da_link"])
+    if _c and not ss.testata.get("commessa"):
+        ss.testata.update(commessa=_c["nome"], impianto=_c["cliente"])
 ss.setdefault("ver_carrello", 0)     # cambia la key dell'editor quando aggiungo/tolgo righe
 ss.setdefault("ver_ricerca", 0)
 
@@ -79,9 +275,10 @@ def carica_in_carrello(testata: dict, righe: list[dict], ordine_id: int | None):
     ss.ver_carrello += 1
 
 
-PAG_LISTA, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO = (
-    "📄 Ordine da lista utenze", "🛒 Carrello / ordine manuale", "📋 Storico ordini", "🗂️ Catalogo")
-PAGINE = [PAG_LISTA, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO]
+PAG_LISTA, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO, PAG_ARCHIVIO = (
+    "📄 Ordine da lista utenze", "🛒 Carrello / ordine manuale", "📋 Storico ordini", "🗂️ Catalogo",
+    "💾 Archivio e backup")
+PAGINE = [PAG_LISTA, PAG_ORDINE, PAG_STORICO, PAG_CATALOGO, PAG_ARCHIVIO]
 
 
 def apri_in_carrello(testata: dict, righe: list[dict], ordine_id: int | None):
@@ -91,18 +288,35 @@ def apri_in_carrello(testata: dict, righe: list[dict], ordine_id: int | None):
 
 
 # ------------------------------------------------------------------ sidebar
+_PAG_DA_LINK = {"lista": PAG_LISTA, "ordine": PAG_ORDINE, "storico": PAG_STORICO}
+if st.query_params.get("p") in _PAG_DA_LINK and not ss.get("_pag_da_link"):  # aperto da Timbra su una pagina
+    ss["_pag_da_link"] = True
+    ss.nav = _PAG_DA_LINK[st.query_params.get("p")]
 if ss.get("nav") not in PAGINE:  # prima apertura o pagina di una versione precedente rimasta in memoria
     ss.nav = PAGINE[0]
 pagina = ss.nav
 with st.sidebar:
+    # Parte alta del menu laterale, come in Timbra e Collaudi: logo, utente, Esci, ritorno a Timbra.
     S.logo_header(container=st.sidebar)
     st.markdown("---")
-    st.markdown("**Ordini materiale**")
-    S.titolo_menu(st.sidebar, "Ordini")
-    for voce in PAGINE:
-        if S.voce_menu(st.sidebar, voce, voce, voce == pagina) and voce != pagina:
-            ss.nav = voce
-            st.rerun()
+    _u = st.session_state.get("utente") or {}
+    if _u.get("name"):
+        _ruolo = {"admin": "Amministratore", "responsabile": "Responsabile"}.get(_u.get("role"), "Operatore")
+        _area = f" · {_u['area']}" if _u.get("area") and _u["area"] != "All" else ""
+        st.markdown(f"**{_u['name']}**  \n{_ruolo}{_area}  \n"
+                    + ("✏️ Può fare ordini" if not RO else "👁️ Sola lettura"))
+    else:
+        st.markdown("**Ordini materiale**  \n" + ("Archivio su Turso" if C.kind == "turso" else "Archivio locale"))
+    if _u.get("username") or _secret("accesso", "password", "ORDINI_PASSWORD"):
+        st.button("Esci", on_click=esci, key="esci_sb")
+    if link_timbra():
+        st.link_button("↩ Torna a Timbra", link_timbra(), use_container_width=True)
+    for gruppo, voci in (("Ordini", [PAG_LISTA, PAG_ORDINE, PAG_STORICO]), ("Impostazioni", [PAG_CATALOGO, PAG_ARCHIVIO])):
+        S.titolo_menu(st.sidebar, gruppo)
+        for voce in voci:
+            if S.voce_menu(st.sidebar, voce, voce, voce == pagina) and voce != pagina:
+                ss.nav = voce
+                st.rerun()
     st.markdown("---")
     n_art = len(ss.carrello)
     n_pz = sum(r["quantita"] for r in ss.carrello.values())
@@ -119,7 +333,12 @@ def pagina_ordine():
     # --- testata
     with st.container(border=True):
         c1, c2, c3, c4 = st.columns([1.2, 1.6, 1.2, 1])
-        ss.testata["commessa"] = c1.text_input("Commessa *", ss.testata["commessa"], key="t_commessa")
+        with c1:
+            com, cli = scegli_commessa("Commessa *", ss.testata["commessa"], ss.testata["impianto"], "t_commessa")
+        if com != ss.testata["commessa"] and cli:  # commessa scelta da Timbra: il cliente viene da lì
+            ss.pop("t_impianto", None)
+            ss.testata["impianto"] = cli
+        ss.testata["commessa"] = com
         ss.testata["impianto"] = c2.text_input("Impianto / cliente", ss.testata["impianto"], key="t_impianto",
                                                placeholder="es. Forno + spirale raffreddamento")
         ss.testata["richiedente"] = c3.text_input("Richiedente", ss.testata["richiedente"], key="t_richiedente")
@@ -291,7 +510,7 @@ def pagina_ordine():
             if manca_commessa:
                 st.caption("⚠️ Inserisci la commessa per poter salvare.")
             s1, s2 = st.columns(2)
-            if s1.button("💾 Salva ordine", type="primary", disabled=manca_commessa or not righe,
+            if s1.button("💾 Salva ordine", type="primary", disabled=RO or manca_commessa or not righe,
                          use_container_width=True):
                 ss.ordine_id = db.salva_ordine(C, ss.testata, righe, ss.ordine_id)
                 st.toast(f"Ordine #{ss.ordine_id} salvato", icon="💾")
@@ -554,6 +773,9 @@ def pagina_lista():
             return
         ss.lu, ss.lu_id, ss.lu_file = lu, f"{up.name}-{up.size}", up.name
         ss.lu_commessa, ss.lu_impianto = lu.commessa, lu.cliente
+        _ct = trova_commessa(lu.commessa) or trova_commessa(up.name) or trova_commessa(ss.get("_commessa_da_link"))
+        if _ct:  # la stessa commessa di Timbra: nome e cliente come in Timbra
+            ss.lu_commessa, ss.lu_impianto = _ct["nome"], _ct["cliente"] or lu.cliente
         ss.lu_ordine_id = None
         ss.lu_salvato = None
         ss.lu_df = {}
@@ -574,7 +796,10 @@ def pagina_lista():
     with st.expander("🔍 Vuoi controllare o cambiare qualcosa? Non è necessario"):
         st.caption("Ogni modifica fatta qui aggiorna subito l'ordine salvato.")
         c1, c2, c3 = st.columns([1, 1.5, 1])
-        ss.lu_commessa = c1.text_input("Commessa", ss.lu_commessa, key=f"lu_comm_{ss.lu_id}")
+        with c1:
+            ss.lu_commessa, _cli = scegli_commessa("Commessa", ss.lu_commessa, ss.lu_impianto, f"lu_comm_{ss.lu_id}")
+        if _cli and _cli != ss.lu_impianto and not ss.get(f"lu_imp_{ss.lu_id}"):
+            ss.lu_impianto = _cli
         ss.lu_impianto = c2.text_input("Cliente / impianto", ss.lu_impianto, key=f"lu_imp_{ss.lu_id}")
         c3.text_input("Data lista utenze", lu.data, disabled=True, key=f"lu_data_{ss.lu_id}")
 
@@ -647,7 +872,7 @@ def pagina_lista():
     testata = _testata_lista()
     righe_ord = _righe_ordine(righe)
     firma = str((testata, [(r["codice"], r["quantita"]) for r in righe_ord]))
-    if righe_ord and ss.get("lu_salvato") != firma:
+    if righe_ord and not RO and ss.get("lu_salvato") != firma:
         if ss.get("lu_ordine_id") is None:  # stessa lista già caricata in passato? aggiorno quell'ordine
             ss.lu_ordine_id = db.trova_ordine(C, testata["commessa"], testata["note"])
         if ss.lu_ordine_id:  # se l'ordine era già stato inviato, non lo riporto in bozza
@@ -665,14 +890,20 @@ def pagina_lista():
         targa([("Commessa", testata["commessa"]), ("Cliente", testata["impianto"]),
                  ("Macchina", ", ".join(ss.get("lu_macchine", [])) or "—"),
                  ("Driver", len(info.get("driver", []))), ("Schede I/O", n_sch_t),
-                 ("Ordine", f"#{ss.lu_ordine_id} · {len(righe_ord)} articoli, {pezzi} pezzi")])
-        st.success(f"✅ **Ordine #{ss.lu_ordine_id} pronto e salvato** — commessa **{testata['commessa']}**"
-                   f"{' · ' + testata['impianto'] if testata['impianto'] else ''} · "
-                   f"{len(righe_ord)} articoli, {pezzi} pezzi")
+                 ("Ordine", (f"#{ss.lu_ordine_id} · " if ss.get("lu_ordine_id") else "")
+                  + f"{len(righe_ord)} articoli, {pezzi} pezzi")])
+        if RO:
+            st.info("👁️ Hai accesso in sola lettura: vedi e scarichi il materiale e i documenti, ma l'ordine non "
+                    "viene salvato. Gli ordini li fanno le aree " + ", ".join(AREE_SCRITTURA) + ".")
+        else:
+            st.success(f"✅ **Ordine #{ss.lu_ordine_id} pronto e salvato** — commessa **{testata['commessa']}**"
+                       f"{' · ' + testata['impianto'] if testata['impianto'] else ''} · "
+                       f"{len(righe_ord)} articoli, {pezzi} pezzi")
         imp = db.leggi_impostazioni(C, distinta.DEFAULT)
-        relatore = st.text_input("Relatore (compare nei documenti)", imp.get("relatore", ""), key="lu_relatore",
+        relatore = st.text_input("Relatore (compare nei documenti)", imp.get("relatore", "") or UTENTE.get("name", ""),
+                                 key="lu_relatore",
                                  placeholder="es. Mario Rossi")
-        if relatore != imp.get("relatore", ""):  # lo ricordo per le prossime commesse
+        if relatore != imp.get("relatore", "") and not RO:  # lo ricordo per le prossime commesse
             db.salva_impostazioni(C, {"relatore": relatore})
         macchine = ss.get("lu_macchine", [])
         xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -694,7 +925,7 @@ def pagina_lista():
                            mime=xlsx, use_container_width=True, disabled=not n_dr)
         d4.download_button("📦 Ordine materiale", doc(("Ordini", "Hardware")),
                            documenti.nome_file(testata, "Ordini"), mime=xlsx, use_container_width=True)
-        st.button("🛒 Aggiungi altro all'ordine a mano", on_click=apri_ordine_lista_nel_carrello,
+        st.button("🛒 Aggiungi altro all'ordine a mano", on_click=apri_ordine_lista_nel_carrello, disabled=RO,
                   help="Apre l'ordine nel carrello per aggiungere articoli fuori dalla lista utenze")
         if not n_sch:
             st.warning("Non ho generato la lista I/O: nella lista utenze non ho trovato ingressi/uscite "
@@ -741,7 +972,7 @@ def pagina_storico():
         return
 
     f1, f2 = st.columns([2, 1])
-    cerca = f1.text_input("🔎 Cerca commessa / impianto")
+    cerca = f1.text_input("🔎 Cerca commessa / impianto", ss.get("_commessa_da_link", "") or "")
     stati = f2.multiselect("Stato", db.STATI)
     vis = elenco
     if cerca:
@@ -778,13 +1009,14 @@ def pagina_storico():
                      hide_index=True, use_container_width=True)
 
         a1, a2, a3, a4 = st.columns(4)
-        a1.button("✏️ Modifica", use_container_width=True, on_click=apri_in_carrello, args=(testata, righe, oid))
+        a1.button("✏️ Modifica", use_container_width=True, on_click=apri_in_carrello, args=(testata, righe, oid),
+                  disabled=RO)
         a2.button("📄 Duplica come nuovo", use_container_width=True, on_click=apri_in_carrello,
                   args=(testata, righe, None))
         a3.download_button("⬇️ Excel", db.ordine_excel(testata, righe),
                            file_name=f"Ordine_{oid}_{testata['commessa']}.xlsx".replace(" ", "_"),
                            use_container_width=True)
-        with a4.popover("⋯ Altro", use_container_width=True):
+        with a4.popover("⋯ Altro", use_container_width=True, disabled=RO):
             nuovo = st.selectbox("Cambia stato", db.STATI, index=db.STATI.index(testata["stato"])
                                  if testata["stato"] in db.STATI else 0, key=f"stato_{oid}")
             if st.button("Aggiorna stato", key=f"agg_{oid}"):
@@ -807,11 +1039,14 @@ def pagina_catalogo():
     cat = db.catalogo(C, solo_attivi=False)
 
     cerca = st.text_input("🔎 Filtra", placeholder="modello, codice, famiglia…")
-    if cerca:
+    if RO:
+        st.info("👁️ Sola lettura: il catalogo lo modificano le aree " + ", ".join(AREE_SCRITTURA) + ".")
+    if cerca or RO:
         m = cerca.lower()
         mask = cat[["sezione", "categoria", "famiglia", "modello", "codice"]].apply(
             lambda s: s.str.lower().str.contains(m, regex=False)).any(axis=1)
-        st.info("Con un filtro attivo la tabella è in sola lettura: toglilo per modificare.")
+        if not RO:
+            st.info("Con un filtro attivo la tabella è in sola lettura: toglilo per modificare.")
         st.dataframe(cat[mask].drop(columns=["id", "taglia_min", "taglia_max", "taglia_unita"]),
                      hide_index=True, use_container_width=True)
     else:
@@ -850,8 +1085,8 @@ def pagina_catalogo():
         st.markdown("**Aggiorna da una matrice Excel**")
         st.caption("Legge i fogli Database_hardware, Database_driver e Database_schede_siemens "
                    "e aggiunge solo gli articoli nuovi.")
-        up = st.file_uploader("Matrice .xlsm / .xlsx", type=["xlsm", "xlsx"], key="up_catalogo")
-        if up is not None and st.button("Importa articoli nuovi"):
+        up = st.file_uploader("Matrice .xlsm / .xlsx", type=["xlsm", "xlsx"], key="up_catalogo", disabled=RO)
+        if up is not None and st.button("Importa articoli nuovi", disabled=RO):
             nuovi, letti = db.aggiorna_catalogo_da_matrice(C, up)
             st.success(f"Letti {letti} articoli, aggiunti {nuovi} nuovi.")
     with c2, st.container(border=True):
@@ -861,5 +1096,41 @@ def pagina_catalogo():
                            file_name="catalogo.csv", mime="text/csv")
 
 
-{PAG_LISTA: lambda: pagina_lista(), PAG_ORDINE: pagina_ordine,
- PAG_STORICO: pagina_storico, PAG_CATALOGO: pagina_catalogo}[pagina]()
+# ================================================================== ARCHIVIO E BACKUP (come Collaudi)
+def pagina_archivio():
+    st.title("Archivio e backup")
+    if C.kind == "turso":
+        st.success(f"Archivio su Turso: `{C.descr}`")
+    else:
+        st.info(f"Archivio locale: `{C.descr}`. Su Streamlit Cloud questo file si perde a ogni riavvio: "
+                "configura [turso] url e token nei Secrets.")
+    st.markdown("#### Backup")
+    st.caption("Copia completa di ordini, catalogo e impostazioni in un file SQLite (.db), da conservare o da "
+               "ricaricare qui.")
+    if st.button("Prepara backup"):
+        ss["_backup"] = db.backup_bytes(C)
+    if ss.get("_backup"):
+        st.download_button("Scarica backup", ss["_backup"],
+                           file_name=f"ordini_backup_{pd.Timestamp.today():%Y%m%d}.db",
+                           mime="application/octet-stream")
+    if RO:
+        return
+    st.markdown("#### Ripristino / importazione")
+    st.caption("Carica un backup .db di questa app (per esempio per spostare su Turso gli ordini fatti in locale: "
+               "anche il vecchio file ordini.db va bene). I record con lo stesso numero vengono aggiornati, "
+               "gli altri aggiunti.")
+    up = st.file_uploader("Backup .db", type=["db", "sqlite"], key="restore")
+    svuota = st.checkbox("Sostituisci tutto: cancella prima ordini, catalogo e impostazioni presenti nell'archivio")
+    conferma = st.checkbox("Confermo il ripristino") if svuota else True
+    if up and st.button("Carica backup", type="primary", disabled=not conferma):
+        n = db.ripristina(C, up.getvalue(), svuota=svuota)
+        st.success(f"Backup caricato: {n['ordini']} ordini, {n['righe_ordine']} righe, {n['articoli']} articoli.")
+
+
+try:
+    {PAG_LISTA: pagina_lista, PAG_ORDINE: pagina_ordine, PAG_STORICO: pagina_storico,
+     PAG_CATALOGO: pagina_catalogo, PAG_ARCHIVIO: pagina_archivio}[pagina]()
+except DBError as e:
+    st.error(f"Errore dell'archivio: {e}")
+    if st.button("Riprova"):
+        st.rerun()

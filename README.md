@@ -5,17 +5,25 @@ Sostituisce il foglio **Ordini** della matrice Excel (`matrice_spirale_*.xlsm`):
 ## Avvio
 
 **Su Streamlit Cloud:** carica questi file in un repository GitHub, poi su share.streamlit.io → *New app* →
-scegli il repository e il file `ordini-app.py`.
+scegli il repository e il file `ordini-app.py` (Python 3.12). Nei *Secrets* dell'app copia le voci di
+`.streamlit/secrets.toml.example` (le stesse di Collaudi).
 
 **In locale:**
 ```bash
 pip install -r requirements.txt
 streamlit run ordini-app.py
 ```
+Senza Secrets l'app parte senza login e salva in `dati/ordini.db`.
 
-Al primo avvio crea `ordini.db` (SQLite) e carica il catalogo da `catalogo_iniziale.csv`.
-Su Streamlit Cloud `ordini.db` si azzera a ogni riavvio dell'app: per conservare ordini e catalogo serve un
-archivio esterno (come Turso in Collaudi).
+## Collegamento con Timbra (come Collaudi)
+
+- **Login** con gli stessi utenti e password di Timbra; da Timbra si entra già autenticati (pagina
+  «📦 Ordini materiale» di Timbra, collegamento firmato con la chiave condivisa, valido 10 minuti).
+- **Commesse di Timbra**: la commessa della lista utenze viene riconosciuta da sola (anche se scritta
+  diversamente, es. 079626 ↔ C079626) e nell'ordine manuale si sceglie dall'elenco.
+- **Permessi**: fanno ordini l'admin e le aree in `[permessi] aree_scrittura`; gli altri consultano.
+- **Archivio su Turso**: ordini e catalogo non si perdono ai riavvii di Streamlit Cloud.
+  Backup e ripristino da «💾 Archivio e backup».
 
 ## Come si usa
 
@@ -81,10 +89,13 @@ controlla/correggi le taglie, importa gli articoli nuovi da una matrice aggiorna
 | `io_list.py` | Lista I/O: abbinamento con i segnali standard, canali e indirizzi |
 | `standard_io.py` | Segnali standard di spirale e forno (modificabili dall'app) |
 | `documenti.py` | Excel dei documenti commessa (Ordini, Hardware, Driver, I/O) |
+| `accesso.py` | Login con gli utenti di Timbra, collegamento firmato, permessi (da Collaudi) |
+| `archivio.py` | Archivio su Turso o file SQLite locale (da Collaudi) |
+| `.streamlit/secrets.toml.example` | Voci da copiare nei Secrets di Streamlit Cloud |
 | `stile.py` | Stile grafico Vimek (come Timbra e Collaudi): blu RGB 5;35;65, logo, menu a pulsanti |
 | `logo.png` | Logo Vimek orizzontale per i documenti |
 | `vimek_logo.png` | Logo Vimek del menu (come Timbra e Collaudi) |
 | `taglie.py` | Calcolo della taglia (kW, pollici, canali, porte…) dal nome dell'articolo |
 | `catalogo_iniziale.csv` | Catalogo di partenza (separatore `;`) |
 | `.streamlit/config.toml` | Tema con il blu Vimek |
-| `ordini.db` | Creato in automatico, contiene catalogo e ordini: fanne il backup |
+| `dati/ordini.db` | Solo in locale senza Turso: catalogo e ordini |
