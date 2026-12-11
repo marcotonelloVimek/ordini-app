@@ -112,6 +112,11 @@ def apri_archivio(path=None, turso_url: str | None = None, turso_token: str | No
     return a
 
 
+# Da aumentare a ogni modifica dello schema: l'app rifà l'aggiornamento dell'archivio anche se il collegamento
+# era già aperto (Streamlit Cloud tiene in memoria quello della versione precedente).
+VERSIONE_SCHEMA = 4
+
+
 def init_db(c: Archivio) -> None:
     c.b.run([(s, ()) for s in SCHEMA])
     # aggiornamento di archivi creati con la prima versione (senza taglie)

@@ -79,6 +79,13 @@ def get_db(url: str, token: str, path: str) -> db.Archivio:
     return db.apri_archivio(path, url or None, token or None)
 
 
+@st.cache_resource(show_spinner="Aggiornamento dell'archivio…")
+def _schema_aggiornato(_c: db.Archivio, versione: int, chiave: str) -> bool:
+    """Nuove tabelle/colonne una sola volta per ogni versione dello schema, anche con il collegamento già aperto."""
+    db.init_db(_c)
+    return True
+
+
 @st.cache_resource(show_spinner=False)
 def get_timbra(url: str, token: str):
     return A.Timbra(url, token) if url and token else None
@@ -193,6 +200,7 @@ MAG = RO and A.puo_scrivere(UTENTE, AREE_STATO)  # magazzino: niente ordini, ma 
 try:
     C = get_db(_secret("turso", "url", "TURSO_DATABASE_URL"), _secret("turso", "token", "TURSO_AUTH_TOKEN"),
                os.environ.get("ORDINI_DB") or str(Path(__file__).with_name("dati") / "ordini.db"))
+    _schema_aggiornato(C, db.VERSIONE_SCHEMA, f"{C.kind}:{_secret('turso', 'url', 'TURSO_DATABASE_URL')}")
 except DBError as e:
     st.error(f"Non riesco ad aprire l'archivio. {e}")
     st.stop()
