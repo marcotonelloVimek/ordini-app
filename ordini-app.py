@@ -102,6 +102,7 @@ def commesse_timbra(url: str, token: str) -> list[dict]:
 TIMBRA_DB = (_secret("timbra", "url", "TIMBRA_DATABASE_URL"), _secret("timbra", "token", "TIMBRA_AUTH_TOKEN"))
 TIMBRA_APP = _secret("timbra", "app_url", "TIMBRA_APP_URL")
 CHIAVE = _secret("collegamento", "chiave", "COLLEGAMENTO_CHIAVE")
+COLLAUDI_APP = _secret("collaudi", "app_url", "COLLAUDI_APP_URL")  # facoltativo: pulsante «Apri in Collaudi»
 # Chi può fare ordini (oltre all'admin): diverso da Collaudi. Si può cambiare nei Secrets con [permessi] aree_scrittura.
 AREE_ORDINI_DEFAULT = ["Ufficio Tecnico", "Automazione", "Acquisti"]
 AREE_SCRITTURA = [a.strip() for a in _secret("permessi", "aree_scrittura", "ORDINI_AREE_SCRITTURA").split(",")
@@ -948,6 +949,18 @@ def pagina_lista():
             st.success(f"✅ **Ordine #{ss.lu_ordine_id} pronto e salvato** — commessa **{testata['commessa']}**"
                        f"{' · ' + testata['impianto'] if testata['impianto'] else ''} · "
                        f"{len(righe_ord)} articoli, {pezzi} pezzi")
+            if ss.get("lu_dt_salvati") and ss.lu_dt_salvati[0] == ss.lu_ordine_id:
+                c1, c2 = st.columns([3, 1])
+                c1.caption("📋 Salvati anche i dati per la **scheda di collaudo** (I/O, driver, schede, PLC/HMI): "
+                           "Collaudi la crea e la compila da sola entro un minuto.")
+                if COLLAUDI_APP:
+                    import urllib.parse
+                    par = {"commessa": testata["commessa"]}
+                    if CHIAVE and UTENTE.get("username"):
+                        par["sso"] = A.firma_accesso(CHIAVE, UTENTE["username"])
+                    c2.link_button("🧪 Apri in Collaudi",
+                                   COLLAUDI_APP.rstrip("/") + "/?" + urllib.parse.urlencode(par),
+                                   use_container_width=True)
         imp = db.leggi_impostazioni(C, distinta.DEFAULT)
         relatore = st.text_input("Relatore (compare nei documenti)", imp.get("relatore", "") or UTENTE.get("name", ""),
                                  key="lu_relatore",
