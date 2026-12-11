@@ -6,6 +6,7 @@ import re
 from collections import OrderedDict
 
 import composizioni
+import lista_utenze as LU
 from lista_utenze import numero
 from taglie import etichetta, scegli_per_taglia
 
@@ -173,17 +174,24 @@ def calcola(utenze: dict[str, list[dict]], varie: dict, catalogo: list[dict], s:
     kits = composizioni.normalizza(s.get("composizioni"))
     mancanti: dict[str, dict] = {}  # pezzi senza articoli a catalogo: un solo avviso per tipo, con i codici
 
-    def componi_utenza(kit, u, kw, n, cod_driver=""):
+    senza_lunghezza: list[str] = []  # brushless senza lunghezza dei cavi: un solo avviso
+
+    def componi_utenza(kit, u, kw, n, cod_driver="", cavi=None):
+        cavi, metri = LU.cavi(u.get("cavo", "")) if cavi else ({}, None)
         righe, avv = composizioni.componi(kit, catalogo, kw, n, cod_driver=cod_driver,
-                                          cod_motore=u.get("cod_motore", ""), ogni_a_parte=True)
+                                          cod_motore=u.get("cod_motore", ""), ogni_a_parte=True,
+                                          lunghezza=metri, cavi=cavi)
         for a in avv:
             comp = a.split(":", 1)[0]
             if "nessun articolo a catalogo" in a:
                 m = mancanti.setdefault(f"{kit['gruppo']} → {comp}", {"utenze": [], "codici": []})
                 m["utenze"].append(u["codice"])
-                if comp in composizioni.MOTORI and re.search(r"[A-Za-z0-9]{4}", u.get("cod_motore") or "") \
-                        and u["cod_motore"] not in m["codici"]:
-                    m["codici"].append(u["cod_motore"])
+                cod = u.get("cod_motore") if comp in composizioni.MOTORI else (cavi.get(comp) or {}).get("codice")
+                if re.search(r"[A-Za-z0-9]{4}", cod or "") and cod not in m["codici"]:
+                    m["codici"].append(cod)
+            elif "lunghezza dei cavi non indicata" in a:
+                if u["codice"] not in senza_lunghezza:
+                    senza_lunghezza.append(u["codice"])
             elif u.get("ordina", True):
                 d.avvisi.append(f"{u['codice']}: {a}")
         return righe
@@ -260,7 +268,7 @@ def calcola(utenze: dict[str, list[dict]], varie: dict, catalogo: list[dict], s:
         ordina = u.get("ordina", True)
         kw = numero(u.get("potenza"))
         n = n_coll(u)
-        righe = componi_utenza(kit_bl, u, kw, n, cod_driver=u.get("cod_azionamento", ""))
+        righe = componi_utenza(kit_bl, u, kw, n, cod_driver=u.get("cod_azionamento", ""), cavi=True)
         drv = next((r for r in righe if r["componente"] == "Driver"), None)
         art = drv["articolo"] if drv else None
         perche = f"{u['codice']} codice azionamento indicato in lista utenze" if drv and drv.get("nota", "").startswith(
@@ -281,6 +289,10 @@ def calcola(utenze: dict[str, list[dict]], varie: dict, catalogo: list[dict], s:
         accessori_e_conteggi(righe, "Brushless", u, kw or (_val(art.get("taglia_max")) or 0), drs, ogni_bl)
     pezzi_ogni(ogni_bl, kit_bl, "Brushless", "assi")
 
+    if senza_lunghezza:
+        d.avvisi.append(f"**Cavi brushless**: lunghezza non indicata per {_elenco_codici(senza_lunghezza)}, quindi "
+                        "i cavi non sono nell'ordine. Scrivila nella colonna «Cavi» (es. «30 m») in *Vuoi controllare "
+                        "o cambiare qualcosa?*.")
     for dove, m in mancanti.items():
         comp = dove.split(" → ")[-1]
         d.avvisi.append(f"**{comp}**: nessun articolo a catalogo ({dove}), quindi non è nell'ordine per "

@@ -49,8 +49,10 @@ def calcola_taglia(categoria: str, famiglia: str, modello: str) -> tuple[float |
         v = float(r.group(1)) * (1024 if r.group(2).lower().startswith("g") else 1)
         return v, v, "MB"
 
-    # Cavi patch: "3 metri"
+    # Cavi: "3 metri", e per i cavi motore anche "30m", "(30 m)", "L=30 m"
     r = re.search(NUM + r"\s*metri\b", m, re.I)
+    if not r and re.search(r"cavo|cable|motion.?connect", testo):
+        r = re.search(NUM + r"\s*m\b", m, re.I)
     if r:
         v = _f(r.group(1))
         return v, v, "m"

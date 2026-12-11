@@ -5,6 +5,7 @@ Avvio:  streamlit run ordini-app.py
 from __future__ import annotations
 
 import html
+from datetime import date, datetime
 import os
 import re
 from pathlib import Path
@@ -96,6 +97,10 @@ CHIAVE = _secret("collegamento", "chiave", "COLLEGAMENTO_CHIAVE")
 AREE_ORDINI_DEFAULT = ["Ufficio Tecnico", "Automazione", "Acquisti"]
 AREE_SCRITTURA = [a.strip() for a in _secret("permessi", "aree_scrittura", "ORDINI_AREE_SCRITTURA").split(",")
                   if a.strip()] or AREE_ORDINI_DEFAULT
+# Chi può solo segnare l'arrivo del materiale (stato, data, nota) senza fare ordini: [permessi] aree_stato.
+AREE_STATO_DEFAULT = ["Magazzino"]
+AREE_STATO = [a.strip() for a in _secret("permessi", "aree_stato", "ORDINI_AREE_STATO").split(",")
+              if a.strip()] or AREE_STATO_DEFAULT
 
 
 def _form_login(titolo_campo_utente: bool):
@@ -184,14 +189,18 @@ class _SolaLettura:
 controllo_accesso()
 UTENTE = st.session_state["utente"]
 RO = not A.puo_scrivere(UTENTE, AREE_SCRITTURA)
+MAG = RO and A.puo_scrivere(UTENTE, AREE_STATO)  # magazzino: niente ordini, ma può segnare gli arrivi
 try:
     C = get_db(_secret("turso", "url", "TURSO_DATABASE_URL"), _secret("turso", "token", "TURSO_AUTH_TOKEN"),
                os.environ.get("ORDINI_DB") or str(Path(__file__).with_name("dati") / "ordini.db"))
 except DBError as e:
     st.error(f"Non riesco ad aprire l'archivio. {e}")
     st.stop()
+C_STATO = C  # archivio usato SOLO per registrare stato/arrivo (anche dal magazzino)
 if RO:
     C = _SolaLettura(C)
+    if not MAG:
+        C_STATO = C
 
 
 # ------------------------------------------------------------------ commesse di Timbra
@@ -297,7 +306,7 @@ if st.query_params.get("p") in _PAG_DA_LINK and not ss.get("_pag_da_link"):  # a
     ss["_pag_da_link"] = True
     ss.nav = _PAG_DA_LINK[st.query_params.get("p")]
 if ss.get("nav") not in PAGINE:  # prima apertura o pagina di una versione precedente rimasta in memoria
-    ss.nav = PAGINE[0]
+    ss.nav = PAG_STORICO if MAG else PAGINE[0]  # il magazzino parte dallo storico (arrivi da segnare)
 pagina = ss.nav
 with st.sidebar:
     # Parte alta del menu laterale, come in Timbra e Collaudi: logo, utente, Esci, ritorno a Timbra.
@@ -308,7 +317,8 @@ with st.sidebar:
         _ruolo = {"admin": "Amministratore", "responsabile": "Responsabile"}.get(_u.get("role"), "Operatore")
         _area = f" · {_u['area']}" if _u.get("area") and _u["area"] != "All" else ""
         st.markdown(f"**{_u['name']}**  \n{_ruolo}{_area}  \n"
-                    + ("✏️ Può fare ordini" if not RO else "👁️ Sola lettura"))
+                    + ("✏️ Può fare ordini" if not RO else "📦 Segna gli arrivi del materiale" if MAG
+                       else "👁️ Sola lettura"))
     else:
         st.markdown("**Ordini materiale**  \n" + ("Archivio su Turso" if C.kind == "turso" else "Archivio locale"))
     if _u.get("username") or _secret("accesso", "password", "ORDINI_PASSWORD"):
@@ -530,7 +540,7 @@ def pagina_ordine():
 # ================================================================== DA LISTA UTENZE
 COLONNE_SEZ = {
     "inverter": ["codice", "descrizione", "potenza", "n_coll", "cod_motore", "note"],
-    "brushless": ["codice", "descrizione", "potenza", "n_coll", "cod_azionamento", "cod_motore", "note"],
+    "brushless": ["codice", "descrizione", "potenza", "n_coll", "cod_azionamento", "cod_motore", "cavo", "note"],
     "comandi": ["codice", "descrizione", "potenza", "n_coll", "note"],
     "ingressi": ["codice", "descrizione", "tipologia", "n_coll", "note"],
     "uscite": ["codice", "descrizione", "tipologia", "n_coll", "note"],
@@ -554,6 +564,10 @@ ETICHETTE_COL = {
     "n_coll": st.column_config.TextColumn("Quanti", width="small"),
     "cod_azionamento": st.column_config.TextColumn("Cod. azionamento"),
     "cod_motore": st.column_config.TextColumn("Cod. motore"),
+    "cavo": st.column_config.TextColumn("Cavi", width="large",
+                                        help="Codici e lunghezza dei cavi, come nella lista utenze: «Potenza: 6FX… (30m) "
+                                             "Encoder: 6FX… (30m)». Basta anche solo la lunghezza, es. «30 m»: i cavi "
+                                             "si scelgono per lunghezza e per tipo di azionamento."),
     "tipologia": st.column_config.TextColumn("Tipo"),
     "note": st.column_config.TextColumn("Note"),
 }
@@ -947,6 +961,10 @@ def pagina_lista():
 # ================================================================== STORICO
 def pagina_storico():
     st.title("Storico ordini")
+    if MAG:
+        st.info("📦 **Magazzino**: puoi segnare quando il materiale di un ordine arriva in sede (tutto o in parte) e "
+                "aggiungere una nota, per esempio il numero del DDT o cosa manca. Gli ordini li fanno le aree "
+                + ", ".join(AREE_SCRITTURA) + ".")
     elenco = db.elenco_ordini(C)
     if elenco.empty:
         st.info("Nessun ordine salvato.")
@@ -954,7 +972,8 @@ def pagina_storico():
 
     f1, f2 = st.columns([2, 1])
     cerca = f1.text_input("🔎 Cerca commessa / impianto", ss.get("_commessa_da_link", "") or "")
-    stati = f2.multiselect("Stato", db.STATI)
+    stati = f2.multiselect("Stato", db.STATI, default=["Inviato", "Ricevuto parziale"] if MAG else None,
+                           help="Al magazzino mostro di partenza gli ordini in attesa di arrivo")
     vis = elenco
     if cerca:
         m = cerca.lower()
@@ -966,7 +985,7 @@ def pagina_storico():
     st.dataframe(
         vis, hide_index=True, use_container_width=True,
         column_config={"id": st.column_config.NumberColumn("#", width="small"),
-                       "creato_il": "Creato", "modificato_il": "Modificato"},
+                       "arrivato_il": "Arrivato in sede", "creato_il": "Creato", "modificato_il": "Modificato"},
     )
     if vis.empty:
         return
@@ -981,7 +1000,8 @@ def pagina_storico():
             f"### Ordine #{oid} – {html.escape(testata['commessa'])}\n"
             + "".join(f"<span class='tag'>{html.escape(str(v or '—'))}</span>"
                       for v in (testata["stato"], testata["impianto"], testata["richiedente"],
-                                "creato " + testata["creato_il"])),
+                                "creato " + testata["creato_il"])
+                      + ((f"arrivato in sede il {testata['arrivato_il']}",) if testata.get("arrivato_il") else ())),
             unsafe_allow_html=True,
         )
         if testata["note"]:
@@ -997,19 +1017,60 @@ def pagina_storico():
         a3.download_button("⬇️ Excel", db.ordine_excel(testata, righe),
                            file_name=f"Ordine_{oid}_{testata['commessa']}.xlsx".replace(" ", "_"),
                            use_container_width=True)
-        with a4.popover("⋯ Altro", use_container_width=True, disabled=RO):
-            nuovo = st.selectbox("Cambia stato", db.STATI, index=db.STATI.index(testata["stato"])
-                                 if testata["stato"] in db.STATI else 0, key=f"stato_{oid}")
-            if st.button("Aggiorna stato", key=f"agg_{oid}"):
-                db.cambia_stato(C, oid, nuovo)
-                st.rerun()
-            st.divider()
+        with a4.popover("🗑️ Elimina", use_container_width=True, disabled=RO):
             conferma = st.checkbox("Confermo l'eliminazione", key=f"conf_{oid}")
             if st.button("🗑️ Elimina ordine", disabled=not conferma, key=f"del_{oid}"):
                 db.elimina_ordine(C, oid)
                 if ss.ordine_id == oid:
                     reset_ordine()
                 st.rerun()
+        _stato_e_arrivo(oid, testata)
+
+
+def _stato_e_arrivo(oid: int, testata: dict):
+    """Stato dell'ordine e arrivo del materiale in sede. Gli acquisti (e chi fa ordini) cambiano qualsiasi stato;
+    il magazzino può solo segnare l'arrivo (Ricevuto / Ricevuto parziale) o correggerlo (di nuovo Inviato)."""
+    storia = db.storia_stati(C, oid)
+    with st.container(border=True):
+        st.markdown("**🚚 Stato e arrivo del materiale**")
+        if testata.get("arrivato_il"):
+            st.caption(f"Arrivato in sede il **{testata['arrivato_il']}**"
+                       + (f" · {testata['nota_arrivo']}" if testata.get("nota_arrivo") else ""))
+        if RO and not MAG:
+            st.caption("👁️ Sola lettura.")
+        elif MAG and testata["stato"] not in db.STATI_MAGAZZINO:
+            st.caption(f"Ordine «{testata['stato']}»: il magazzino può segnare l'arrivo solo degli ordini già inviati "
+                       "dagli acquisti.")
+        else:
+            opzioni = db.STATI_MAGAZZINO if MAG else db.STATI
+            c1, c2, c3 = st.columns([1.2, 1, 2])
+            nuovo = c1.selectbox("Stato", opzioni, index=opzioni.index(testata["stato"])
+                                 if testata["stato"] in opzioni else 0, key=f"st_stato_{oid}")
+            data, nota = "", ""
+            if nuovo in db.STATI_ARRIVO:
+                try:
+                    prima = datetime.strptime(testata.get("arrivato_il") or "", "%d/%m/%Y").date()
+                except ValueError:
+                    prima = date.today()
+                giorno = c2.date_input("Arrivato in sede il", prima, max_value=date.today(), format="DD/MM/YYYY",
+                                       key=f"st_data_{oid}")
+                data = giorno.strftime("%d/%m/%Y")
+                nota = c3.text_input("Nota", testata.get("nota_arrivo") or "", key=f"st_nota_{oid}",
+                                     placeholder="es. DDT 1234 · manca 1 scheda DI16")
+            else:
+                nota = c3.text_input("Nota", "", key=f"st_nota_{oid}_{nuovo}", placeholder="facoltativa")
+            cambia = nuovo != testata["stato"] or (nuovo in db.STATI_ARRIVO and (
+                data != (testata.get("arrivato_il") or "") or nota != (testata.get("nota_arrivo") or "")))
+            if st.button("✔️ Registra", type="primary", disabled=not cambia, key=f"st_ok_{oid}"):
+                db.cambia_stato(C_STATO, oid, nuovo, data, nota.strip(), UTENTE)
+                st.toast(f"Ordine #{oid}: {nuovo}" + (f" il {data}" if data else ""), icon="✔️")
+                st.rerun()
+        if storia:
+            with st.expander(f"Storia dello stato ({len(storia)})"):
+                st.dataframe(pd.DataFrame([{
+                    "Registrato il": r["registrato_il"], "Stato": r["stato"], "Arrivato il": r["data"],
+                    "Nota": r["nota"], "Chi": r["utente"] + (f" ({r['area']})" if r.get("area") else "")}
+                    for r in storia]), hide_index=True, use_container_width=True)
 
 
 # ================================================================== CONFIGURATORE
@@ -1024,11 +1085,15 @@ def _kits() -> dict:
 def _configura_kit(nome: str, kit: dict, cat: list[dict]):
     st.caption(f"Scegli quanti {nome.lower()} ti servono e la potenza: la composizione si aggiorna da sola. "
                "Togli o metti la spunta sui pezzi e cambia la famiglia se serve.")
-    c1, c2, c3 = st.columns([1, 1.2, 2])
+    con_cavi = any(p.get("regola") == "lunghezza" for p in kit["pezzi"])
+    c1, c2, c3, *c4 = st.columns([1, 1.2, 2, 1.2] if con_cavi else [1, 1.2, 2])
     n = int(c1.number_input("Quanti", 1, 500, 1, key=f"cfg_n_{nome}"))
     kw = c2.number_input("Potenza motore (kW)", 0.0, 2000.0, 0.0, 0.05, format="%g", key=f"cfg_kw_{nome}")
     cod_mot = c3.text_input("Codice motore (facoltativo)", key=f"cfg_mot_{nome}",
                             placeholder="es. 1LE1001-0CB22-2FA4: se è a catalogo si usa quello")
+    metri = c4[0].number_input("Lunghezza cavi (m)", 0.0, 500.0, 0.0, 1.0, format="%g", key=f"cfg_m_{nome}",
+                               help="I cavi si scelgono della lunghezza subito sopra a questa e della stessa serie "
+                                    "dell'azionamento (S200 o S120)") if con_cavi else 0.0
 
     st.markdown("**Cosa comprende**")
     scelte = {}
@@ -1040,6 +1105,8 @@ def _configura_kit(nome: str, kit: dict, cat: list[dict]):
             aiuto = f"1 ogni {int(p.get('ogni') or 1)} unità"
         if p.get("solo_se"):
             aiuto += f" · solo con driver «{p['solo_se']}»"
+        if p.get("segue_driver"):
+            aiuto += " · stessa serie dell'azionamento"
         on = r[0].checkbox(comp, value=bool(p.get("attivo", True)) or bool(p.get("obbligatorio")),
                            disabled=bool(p.get("obbligatorio")), key=f"cfg_on_{nome}_{comp}", help=aiuto)
         sc = {"attivo": on}
@@ -1068,7 +1135,7 @@ def _configura_kit(nome: str, kit: dict, cat: list[dict]):
     if not kw:
         st.info("✍️ Scrivi la **potenza del motore** per scegliere driver, motore e accessori della taglia giusta.")
         return
-    righe, avvisi = composizioni.componi(kit, cat, kw, n, scelte, cod_motore=cod_mot)
+    righe, avvisi = composizioni.componi(kit, cat, kw, n, scelte, cod_motore=cod_mot, lunghezza=metri or None)
     tab = composizioni.tabella(righe)
     st.markdown(f"**Composizione: {n} × {nome.lower()} da {kw:g} kW**")
     if tab:
@@ -1130,11 +1197,12 @@ def _regole_composizioni(kits: dict, cat_df: pd.DataFrame):
     gruppo = kit["gruppo"]
     sub = cat_df[cat_df["gruppo"] == gruppo]
     comps = struttura.componenti_di(gruppo, sorted(sub["componente"].unique()))
-    fams = [""] + sorted(sub["famiglia"].unique())
+    fams = [""] + sorted(set(sub["famiglia"].unique()) | set(struttura.famiglie_previste(gruppo)) - {""})
     df = pd.DataFrame([{"componente": p["componente"], "famiglia": p.get("famiglia", ""),
                         "regola": p.get("regola", "taglia"), "ogni": int(p.get("ogni") or 1),
                         "articolo": p.get("articolo", ""), "attivo": bool(p.get("attivo", True)),
-                        "obbligatorio": bool(p.get("obbligatorio")), "solo_se": p.get("solo_se", "")}
+                        "obbligatorio": bool(p.get("obbligatorio")), "solo_se": p.get("solo_se", ""),
+                        "segue_driver": bool(p.get("segue_driver"))}
                        for p in kit["pezzi"]])
     ed = st.data_editor(
         df, num_rows="dynamic", hide_index=True, use_container_width=True, key=f"reg_ed_{nome}_{ss.get('ver_reg', 0)}",
@@ -1144,14 +1212,23 @@ def _regole_composizioni(kits: dict, cat_df: pd.DataFrame):
                                                          help="Vuoto = qualsiasi articolo di quel tipo"),
             "regola": st.column_config.SelectboxColumn("Come si sceglie", options=list(composizioni.REGOLE),
                                                        required=True, help="taglia = per potenza · uno = uno per "
-                                                       "unità · ogni = uno ogni N unità"),
+                                                       "unità · ogni = uno ogni N unità · lunghezza = cavi, il più "
+                                                       "corto che arriva ai metri richiesti"),
             "ogni": st.column_config.NumberColumn("N (per «ogni»)", min_value=1, step=1, width="small"),
             "articolo": st.column_config.TextColumn("Codice preferito", help="Per «uno» e «ogni»: vuoto = il primo"),
             "attivo": st.column_config.CheckboxColumn("Compreso di serie"),
             "obbligatorio": st.column_config.CheckboxColumn("Obbligatorio"),
             "solo_se": st.column_config.TextColumn("Solo con driver", help="Es. PM240: il pezzo serve solo se la "
                                                    "famiglia del driver contiene questo testo"),
+            "segue_driver": st.column_config.CheckboxColumn("Segue l'azionamento",
+                                                            help="Si prende dalla stessa serie del driver scelto: "
+                                                                 "con S200 i cavi/motori «S200», con S120 quelli «S120»"),
         })
+    vuote = sorted({r["famiglia"] for r in ed.to_dict("records") if r.get("famiglia")
+                    and r["famiglia"] not in set(sub["famiglia"])})
+    if vuote:
+        st.info("Famiglie ancora senza articoli nel catalogo: " + ", ".join(f"«{f}»" for f in vuote) + ". Aggiungi "
+                "gli articoli in **Catalogo** (o con il modello Excel) scrivendo la famiglia con lo stesso nome.")
     c1, c2, c3 = st.columns([1, 1.2, 2])
     if c1.button("💾 Salva regole", type="primary", key="reg_salva"):
         pezzi = []
@@ -1167,6 +1244,8 @@ def _regole_composizioni(kits: dict, cat_df: pd.DataFrame):
                 p["articolo"] = str(r["articolo"]).strip()
             if r.get("solo_se"):
                 p["solo_se"] = str(r["solo_se"]).strip()
+            if r.get("segue_driver"):
+                p["segue_driver"] = True
             pezzi.append(p)
         kits[nome] = {"gruppo": gruppo, "pezzi": pezzi}
         db.salva_impostazioni(C, {"composizioni": kits})
@@ -1232,14 +1311,18 @@ def _modello_import() -> bytes:
     import io as _io
     buf = _io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as xw:
-        pd.DataFrame(columns=["Gruppo", "Componente", "Famiglia", "Modello", "Codice", "Potenza"]).to_excel(
+        pd.DataFrame(columns=["Gruppo", "Componente", "Famiglia", "Modello", "Codice", "Potenza",
+                              "Lunghezza (m)"]).to_excel(
             xw, sheet_name="Articoli", index=False)
-        pd.DataFrame([{"Gruppo": g, "Componente": c} for g, cs in struttura.GRUPPI.items() if g != "Altro"
+        pd.DataFrame([{"Gruppo": g, "Componente": c,
+                       "Famiglie previste": ", ".join(struttura.famiglie_previste(g, c))}
+                      for g, cs in struttura.GRUPPI.items() if g != "Altro"
                       for c in cs]).to_excel(xw, sheet_name="Tipi di componente", index=False)
         for ws in xw.book.worksheets:
-            for col, w in zip("ABCDEF", (24, 30, 30, 44, 24, 10)):
+            for col, w in zip("ABCDEFG", (24, 30, 60, 44, 24, 10, 14)):
                 ws.column_dimensions[col].width = w
-        xw.book["Articoli"]["G1"] = ("Potenza in kW (motori, driver, filtri): serve per scegliere la taglia. "
+        xw.book["Articoli"]["I1"] = ("Potenza in kW (motori, driver, filtri): serve per scegliere la taglia. "
+                                     "Per i cavi usa la colonna Lunghezza (m). "
                                      "Gruppo e Componente: copiali dal foglio «Tipi di componente».")
     return buf.getvalue()
 
@@ -1266,6 +1349,9 @@ def pagina_catalogo():
                 " Aggiungilo nella tabella qui sotto (riga vuota in fondo) e premi Salva."))
 
     comps = struttura.componenti_di(g, sorted(cat.loc[cat["gruppo"] == g, "componente"].unique()))
+    previste = struttura.famiglie_previste(g, comp if comp != "Tutti" else None)
+    if previste:
+        st.caption("Famiglie previste (scrivile uguali nella colonna Famiglia): " + " · ".join(previste))
     vista = sub.drop(columns=["taglia"]).reset_index(drop=True)
     cfg = {
         "id": None,

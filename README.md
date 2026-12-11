@@ -22,7 +22,13 @@ Senza Secrets l'app parte senza login e salva in `dati/ordini.db`.
 - **Commesse di Timbra**: la commessa della lista utenze viene riconosciuta da sola (anche se scritta
   diversamente, es. 079626 ↔ C079626) e nell'ordine manuale si sceglie dall'elenco.
 - **Permessi**: fanno ordini l'admin, Ufficio Tecnico, Automazione e Acquisti (si cambia con
-  `[permessi] aree_scrittura`); gli altri consultano.
+  `[permessi] aree_scrittura`); il **Magazzino** non fa ordini ma nello *Storico ordini* può segnare l'arrivo
+  del materiale in sede (Ricevuto / Ricevuto parziale, data e nota), e ogni cambio di stato resta registrato con
+  chi l'ha fatto (si cambia con `[permessi] aree_stato`); gli altri consultano.
+- **Cavi dei brushless**: si prendono i codici scritti nella colonna «Cavo» della lista utenze; se c'è solo la
+  lunghezza, il cavo si sceglie per lunghezza (il più corto che basta) e della stessa serie dell'azionamento
+  (S200 o S120). Nel catalogo la lunghezza dei cavi va nella taglia con unità «m» (colonna «Lunghezza (m)» del
+  modello Excel).
 - **Archivio su Turso**: ordini e catalogo non si perdono ai riavvii di Streamlit Cloud.
   Backup e ripristino da «💾 Archivio e backup».
 

@@ -169,3 +169,25 @@ def leggi(file, nome: str) -> ListaUtenze:
 def da_non_ordinare(u: dict) -> bool:
     """Motori «Spare» che di norma non si ordinano. I «Predisposto» invece si ordinano (come nella matrice)."""
     return u.get("descrizione", "").strip().lower().startswith("spare")
+
+
+_TIPI_CAVO = {"potenza": "Cavo potenza", "power": "Cavo potenza", "encoder": "Cavo encoder",
+              "segnale": "Cavo encoder", "signal": "Cavo encoder", "freno": "Cavo freno", "brake": "Cavo freno"}
+_RE_CAVO = re.compile(r"\b(potenza|power|encoder|segnale|signal|freno|brake)\b\s*:?\s*"
+                      r"([0-9A-Z][0-9A-Z.\-]{5,})?\s*(?:\(?\s*L?\s*=?\s*(\d+(?:[.,]\d+)?)\s*m\b\s*\)?)?", re.I)
+
+
+def cavi(testo) -> tuple[dict[str, dict], float | None]:
+    """Colonna «Cavo» dei brushless: 'Potenza: 6FX3502-5CL12-1DA0 (30m) Encoder: … Freno: …'.
+    Ritorna ({"Cavo potenza": {"codice": …, "m": 30.0}, …}, lunghezza generale o None)."""
+    t = _txt(testo)
+    out: dict[str, dict] = {}
+    for tipo, cod, m in _RE_CAVO.findall(t):
+        comp = _TIPI_CAVO[tipo.lower()]
+        cod = cod if re.search(r"\d", cod or "") and re.search(r"[A-Z]", cod or "", re.I) else ""
+        out.setdefault(comp, {"codice": cod, "m": float(m.replace(",", ".")) if m else None})
+    lung = [v["m"] for v in out.values() if v["m"]]
+    if not lung:  # solo la lunghezza: "30 m", "L=25m"
+        r = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:m|metri)\b", t, re.I)
+        lung = [float(r.group(1).replace(",", "."))] if r else []
+    return out, (max(lung) if lung else None)

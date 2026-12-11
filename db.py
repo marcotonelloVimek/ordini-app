@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import json
 import os
 import sqlite3
@@ -44,21 +45,32 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS ordini (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         commessa TEXT NOT NULL, impianto TEXT DEFAULT '', richiedente TEXT DEFAULT '', note TEXT DEFAULT '',
-        stato TEXT NOT NULL DEFAULT 'Bozza', creato_il TEXT NOT NULL, modificato_il TEXT NOT NULL)""",
+        stato TEXT NOT NULL DEFAULT 'Bozza', creato_il TEXT NOT NULL, modificato_il TEXT NOT NULL,
+        arrivato_il TEXT DEFAULT '', nota_arrivo TEXT DEFAULT '')""",
     """CREATE TABLE IF NOT EXISTS righe_ordine (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ordine_id INTEGER NOT NULL, sezione TEXT DEFAULT '', categoria TEXT DEFAULT '', famiglia TEXT DEFAULT '',
         modello TEXT DEFAULT '', codice TEXT NOT NULL, quantita INTEGER NOT NULL, note TEXT DEFAULT '',
         gruppo TEXT DEFAULT '')""",
     "CREATE INDEX IF NOT EXISTS ix_righe_ordine ON righe_ordine(ordine_id)",
+    """CREATE TABLE IF NOT EXISTS storia_stati (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ordine_id INTEGER NOT NULL, stato TEXT NOT NULL, data TEXT DEFAULT '', nota TEXT DEFAULT '',
+        utente TEXT DEFAULT '', area TEXT DEFAULT '', registrato_il TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS ix_storia_stati ON storia_stati(ordine_id)",
 ]
+# Stati che il magazzino può segnare (arrivo del materiale in sede). "Inviato" serve a correggere un arrivo segnato per errore.
+STATI_MAGAZZINO = ["Inviato", "Ricevuto parziale", "Ricevuto"]
+STATI_ARRIVO = ("Ricevuto parziale", "Ricevuto")
 COLONNE = {
     "articoli": ["id", "sezione", "categoria", "famiglia", "modello", "codice", "attivo", "taglia_min", "taglia_max",
                  "taglia_unita", "gruppo", "componente"],
     "impostazioni": ["chiave", "valore"],
-    "ordini": ["id", "commessa", "impianto", "richiedente", "note", "stato", "creato_il", "modificato_il"],
+    "ordini": ["id", "commessa", "impianto", "richiedente", "note", "stato", "creato_il", "modificato_il",
+               "arrivato_il", "nota_arrivo"],
     "righe_ordine": ["id", "ordine_id", "sezione", "categoria", "famiglia", "modello", "codice", "quantita", "note",
                      "gruppo"],
+    "storia_stati": ["id", "ordine_id", "stato", "data", "nota", "utente", "area", "registrato_il"],
 }
 
 
@@ -110,6 +122,10 @@ def init_db(c: Archivio) -> None:
             c.q(f"ALTER TABLE articoli ADD COLUMN {col} {tipo}")
     if "gruppo" not in {r["name"] for r in c.q("PRAGMA table_info(righe_ordine)")}:
         c.q("ALTER TABLE righe_ordine ADD COLUMN gruppo TEXT DEFAULT ''")  # per il riepilogo in Timbra
+    col_ordini = {r["name"] for r in c.q("PRAGMA table_info(ordini)")}
+    for col in ("arrivato_il", "nota_arrivo"):  # arrivo del materiale in sede (lo segna anche il magazzino)
+        if col not in col_ordini:
+            c.q(f"ALTER TABLE ordini ADD COLUMN {col} TEXT DEFAULT ''")
     # articoli senza gruppo/componente (archivi creati prima della divisione per componenti): li assegno io
     da_fare = c.q("SELECT id, sezione, categoria, famiglia, modello FROM articoli WHERE gruppo IS NULL OR gruppo = ''")
     if da_fare:
@@ -222,7 +238,8 @@ _SINONIMI = {"gruppo": "gruppo", "componente": "componente", "tipo componente": 
              "sezione": "sezione", "categoria": "categoria", "famiglia": "famiglia", "serie": "famiglia",
              "modello": "modello", "descrizione": "modello", "articolo": "modello", "codice": "codice",
              "codice articolo": "codice", "mlfb": "codice", "taglia_min": "taglia_min", "taglia_max": "taglia_max",
-             "taglia_unita": "taglia_unita", "potenza": "taglia_max"}
+             "taglia_unita": "taglia_unita", "potenza": "taglia_max", "lunghezza": "lunghezza",
+             "lunghezza (m)": "lunghezza", "lunghezza m": "lunghezza", "metri": "lunghezza"}
 
 
 def leggi_articoli_da_tabella(file, nome: str) -> list[dict]:
@@ -241,6 +258,9 @@ def leggi_articoli_da_tabella(file, nome: str) -> list[dict]:
     out = []
     for r in df.fillna("").to_dict("records"):
         if pulisci(r.get("modello")) and pulisci(r.get("codice")):
+            if pulisci(r.get("lunghezza")) and not pulisci(r.get("taglia_max")):  # cavi: taglia in metri
+                r["taglia_max"], r["taglia_unita"] = r["lunghezza"], "m"
+            r.pop("lunghezza", None)
             if "taglia_max" in r and not r.get("taglia_min"):
                 r["taglia_min"] = r["taglia_max"]
             out.append(r)
@@ -261,7 +281,9 @@ def aggiorna_catalogo_da_file(c: Archivio, file, nome: str) -> tuple[int, int]:
     stmts = []
     for r in nuovi:
         tmin, tmax = _num(r.get("taglia_min")), _num(r.get("taglia_max"))
-        u = pulisci(r.get("taglia_unita")) or ("kW" if tmin is not None else "")
+        cavo = re.search(r"cavo|cable|motion.?connect", f"{r.get('componente', '')} {r.get('famiglia', '')} "
+                                                         f"{r.get('modello', '')}", re.I)
+        u = pulisci(r.get("taglia_unita")) or (("m" if cavo else "kW") if tmin is not None else "")
         stmt = _stmt_articolo(r, 1, (tmin, tmax if tmax is not None else tmin, u) if tmin is not None else None)
         if stmt:
             stmts.append(stmt)
@@ -354,13 +376,13 @@ def trova_ordine(c: Archivio, commessa: str, note: str) -> int | None:
 
 
 def elenco_ordini(c: Archivio) -> pd.DataFrame:
-    rows = c.q("""SELECT o.id, o.commessa, o.impianto, o.richiedente, o.stato, o.creato_il, o.modificato_il,
-                         COUNT(r.id) AS articoli, COALESCE(SUM(r.quantita),0) AS pezzi
+    rows = c.q("""SELECT o.id, o.commessa, o.impianto, o.richiedente, o.stato, o.arrivato_il, o.creato_il,
+                         o.modificato_il, COUNT(r.id) AS articoli, COALESCE(SUM(r.quantita),0) AS pezzi
                   FROM ordini o LEFT JOIN righe_ordine r ON r.ordine_id = o.id
                   GROUP BY o.id ORDER BY o.id DESC""")
-    df = pd.DataFrame(rows, columns=["id", "commessa", "impianto", "richiedente", "stato", "creato_il",
-                                     "modificato_il", "articoli", "pezzi"])
-    for col in ("commessa", "impianto", "richiedente", "stato"):
+    df = pd.DataFrame(rows, columns=["id", "commessa", "impianto", "richiedente", "stato", "arrivato_il",
+                                     "creato_il", "modificato_il", "articoli", "pezzi"])
+    for col in ("commessa", "impianto", "richiedente", "stato", "arrivato_il"):
         df[col] = df[col].fillna("").astype(str)
     return df
 
@@ -374,12 +396,30 @@ def leggi_ordine(c: Archivio, ordine_id: int) -> tuple[dict, list[dict]]:
     return t[0], righe
 
 
-def cambia_stato(c: Archivio, ordine_id: int, stato: str) -> None:
-    c.tx([("UPDATE ordini SET stato=?, modificato_il=? WHERE id=?", (stato, _ora(), ordine_id))])
+def cambia_stato(c: Archivio, ordine_id: int, stato: str, data: str = "", nota: str = "",
+                 utente: dict | None = None) -> None:
+    """Cambia lo stato e lo registra nella storia (chi, quando). data = giorno di arrivo in sede (gg/mm/aaaa)
+    per «Ricevuto» e «Ricevuto parziale»; tornando a uno stato senza arrivo, la data si toglie."""
+    if stato not in STATI:
+        raise DBError(f"Stato «{stato}» non valido.")
+    u = utente or {}
+    arrivo = stato in STATI_ARRIVO
+    c.tx([("UPDATE ordini SET stato=?, modificato_il=?, arrivato_il=?, nota_arrivo=? WHERE id=?",
+           (stato, _ora(), data if arrivo else "", nota if arrivo else "", ordine_id)),
+          ("INSERT INTO storia_stati (ordine_id, stato, data, nota, utente, area, registrato_il) VALUES (?,?,?,?,?,?,?)",
+           (ordine_id, stato, data if arrivo else "", nota, u.get("name") or u.get("username") or "",
+            u.get("area") or "", _ora()))])
+
+
+def storia_stati(c: Archivio, ordine_id: int) -> list[dict]:
+    return c.q("SELECT stato, data, nota, utente, area, registrato_il FROM storia_stati WHERE ordine_id=? "
+               "ORDER BY id DESC", (ordine_id,))
 
 
 def elimina_ordine(c: Archivio, ordine_id: int) -> None:
-    c.tx([("DELETE FROM righe_ordine WHERE ordine_id=?", (ordine_id,)), ("DELETE FROM ordini WHERE id=?", (ordine_id,))])
+    c.tx([("DELETE FROM righe_ordine WHERE ordine_id=?", (ordine_id,)), ("DELETE FROM storia_stati WHERE ordine_id=?",
+                                                                          (ordine_id,)),
+          ("DELETE FROM ordini WHERE id=?", (ordine_id,))])
 
 
 # ---------------------------------------------------------------- backup e ripristino (come Collaudi)
@@ -430,8 +470,9 @@ def ripristina(c: Archivio, data: bytes, svuota: bool = False) -> dict:
             pass
     if not dati["ordini"][1] and not dati["articoli"][1]:
         raise DBError("Il backup non contiene né ordini né articoli.")
-    stmts = [(f"DELETE FROM {t}", ()) for t in ("righe_ordine", "ordini", "articoli", "impostazioni")] if svuota else []
-    for t in ("articoli", "impostazioni", "ordini", "righe_ordine"):
+    stmts = [(f"DELETE FROM {t}", ()) for t in ("storia_stati", "righe_ordine", "ordini", "articoli",
+                                               "impostazioni")] if svuota else []
+    for t in ("articoli", "impostazioni", "ordini", "righe_ordine", "storia_stati"):
         use, rows = dati[t]
         if use:
             sql = f"INSERT OR REPLACE INTO {t}({','.join(use)}) VALUES({','.join('?' * len(use))})"

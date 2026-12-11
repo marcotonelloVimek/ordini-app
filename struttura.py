@@ -11,7 +11,8 @@ GRUPPI: dict[str, list[str]] = {
     "Inverter": ["Driver", "Control unit", "Filtro di rete", "Reattanza", "Filtro sinusoidale",
                  "Resistenza di frenatura", "Motore", "Memoria SD", "Tastierino BOP"],
     "Azionamenti brushless": ["Driver", "Alimentatore (line module)", "Control unit", "Filtro di rete",
-                              "Resistenza di frenatura", "Servomotore", "Cavo potenza", "Cavo encoder"],
+                              "Resistenza di frenatura", "Servomotore", "Cavo potenza", "Cavo encoder",
+                              "Cavo freno"],
     "PLC": ["CPU", "Memoria SD", "Accessori PLC"],
     "Schede I/O": ["Ingressi digitali", "Uscite digitali", "Ingressi analogici", "Uscite analogiche",
                    "Moduli speciali", "Teste di rete / decentrate", "Base unit", "Accessori I/O"],
@@ -24,6 +25,28 @@ GRUPPI: dict[str, list[str]] = {
                          "Prese e illuminazione quadro"],
     "Altro": ["Altro"],
 }
+# Famiglie già previste anche se nel catalogo non ci sono ancora articoli (si possono scegliere nelle regole
+# delle composizioni e usare nel catalogo / nel modello Excel). Il nome deve essere scritto uguale negli articoli.
+FAMIGLIE_PREVISTE: dict[tuple[str, str], list[str]] = {
+    ("Inverter", "Motore"): ["Innomotics 1LE1 IE3 4 poli", "Innomotics 1LE1 IE3 2 poli", "Innomotics 1LE1 IE3 6 poli",
+                             "Innomotics 1LE1 IE4 4 poli", "Innomotics motoriduttore"],
+    ("Azionamenti brushless", "Servomotore"): ["Siemens 1FL2 (per S200)", "Siemens 1FK2 (per S120)",
+                                               "Siemens 1FK7 (per S120)"],
+    ("Azionamenti brushless", "Cavo potenza"): ["Siemens MOTION-CONNECT cavo potenza S200",
+                                                "Siemens MOTION-CONNECT cavo potenza S120"],
+    ("Azionamenti brushless", "Cavo encoder"): ["Siemens MOTION-CONNECT cavo encoder S200",
+                                                "Siemens MOTION-CONNECT cavo encoder S120"],
+    ("Azionamenti brushless", "Cavo freno"): ["Siemens MOTION-CONNECT cavo freno S200",
+                                              "Siemens MOTION-CONNECT cavo freno S120"],
+}
+
+
+def famiglie_previste(gruppo: str, componente: str | None = None) -> list[str]:
+    if componente:
+        return list(FAMIGLIE_PREVISTE.get((gruppo, componente), []))
+    return [f for (g, _), fs in FAMIGLIE_PREVISTE.items() if g == gruppo for f in fs]
+
+
 ICONE = {"Inverter": "⚡", "Azionamenti brushless": "⚙️", "PLC": "🧠", "Schede I/O": "🔌",
          "Pannello operatore": "🖥️", "Rete": "🌐", "Quadro elettrico": "🗄️", "Altro": "📦"}
 
@@ -71,6 +94,8 @@ def classifica(sezione: str, categoria: str, famiglia: str, modello: str) -> tup
             return "Azionamenti brushless", "Cavo potenza"
         if _ha(fam, "cavo encoder", "encoder cable", "signal cable"):
             return "Azionamenti brushless", "Cavo encoder"
+        if _ha(fam, "cavo freno", "brake cable"):
+            return "Azionamenti brushless", "Cavo freno"
         if _ha(fam, "motore", "1fk", "1fl", "servomotore"):
             return "Azionamenti brushless", "Servomotore"
         return "Azionamenti brushless", "Driver"
